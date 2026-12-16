@@ -486,6 +486,7 @@ namespace WorklogDesktop
                     string tm = Convert.ToString(incoming["uiThemeMode"]);
                     if (!string.IsNullOrWhiteSpace(tm)) _config.uiThemeMode = tm.Trim();
                 }
+                if (incoming.ContainsKey("hideAnimeAccents")) _config.hideAnimeAccents = Convert.ToBoolean(incoming["hideAnimeAccents"]);
                 if (incoming.ContainsKey("dailyDistractionLimitMinutes"))
                 {
                     int dl = Convert.ToInt32(incoming["dailyDistractionLimitMinutes"]);

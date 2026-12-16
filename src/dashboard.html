@@ -161,7 +161,10 @@
     .upd-dot.show { display: inline-block; }
 
     /* Main Column */
-    .main-col { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .main-col {
+      flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+      background-image: radial-gradient(ellipse 75% 32% at 55% -12%, var(--accent-soft), transparent 72%);
+    }
     .topbar {
       height: 50px; min-height: 50px; padding: 0 20px;
       background: var(--bg); border-bottom: 1px solid var(--border);
@@ -233,17 +236,28 @@
 
     .kpi-card {
       position: relative; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 11px; padding: 14px 16px; min-width: 0;
+      border-radius: 11px; padding: 14px 16px; min-width: 0; overflow: hidden;
     }
-    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    body.theme-anime .kpi-card::before, body.theme-anime .kpi-card::after {
+      content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none;
+      border-color: rgba(139, 92, 246, 0.42); border-style: solid; border-width: 0;
+    }
+    body.theme-anime .kpi-card::before { top: 6px; left: 6px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 3px; }
+    body.theme-anime .kpi-card::after { bottom: 6px; right: 6px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 3px; }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .kpi-tag { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 0.05em; display: block; margin-bottom: 2px; }
     .kpi-label { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
     .kpi-val { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
     .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; gap: 6px; }
     .pbar { height: 4px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .pbar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 
-    /* Optional Anime Studio Accents */
-    .anime-av { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-strong); display: none; }
+    /* Signature Anime Studio Accents */
+    .anime-av {
+      width: 28px; height: 28px; border-radius: 8px; object-fit: cover;
+      border: 1px solid rgba(139, 92, 246, 0.45); display: none;
+      box-shadow: 0 2px 10px rgba(139, 92, 246, 0.18);
+    }
     body.theme-anime .anime-av { display: inline-block; }
     .quote-strip {
       display: none; align-items: center; justify-content: space-between; gap: 12px;
@@ -251,7 +265,11 @@
       margin-top: 12px; cursor: pointer;
     }
     body.theme-anime .quote-strip { display: flex; }
-    .quote-av { width: 32px; height: 32px; border-radius: 999px; object-fit: cover; border: 1px solid var(--accent); }
+    .quote-av { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; border: 1.5px solid var(--accent); }
+    .ring-wrap { display: flex; align-items: center; gap: 14px; }
+    .ring-svg { width: 78px; height: 78px; flex-shrink: 0; transform: rotate(-90deg); }
+    .cat-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .cat-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; gap: 8px; }
 
     /* Context Hero */
     .ctx-banner {
@@ -551,23 +569,23 @@
 
             <div class="grid-4">
               <div class="kpi-card">
-                <div class="kpi-top"><span class="kpi-label">Focus Today</span><img class="anime-av" src="/assets/char-luffy.jpg" alt="" /></div>
+                <div class="kpi-top"><div><span class="kpi-tag">SYS.01 // ACTIVE</span><span class="kpi-label">Focus Today</span></div><img class="anime-av" src="/assets/char-luffy.jpg" alt="Luffy" title="Luffy · One Piece" /></div>
                 <div class="kpi-val" style="color:var(--accent);" id="kActive">0m</div>
                 <div class="pbar"><span id="kActiveBar" style="width:0%;"></span></div>
                 <div class="kpi-foot"><span id="kGoalTxt">Goal 8h</span><span class="mono" id="kGoalPct">0%</span></div>
               </div>
               <div class="kpi-card">
-                <div class="kpi-top"><span class="kpi-label">Workweek Streak</span><img class="anime-av" src="/assets/char-gojo.jpg" alt="" /></div>
+                <div class="kpi-top"><div><span class="kpi-tag">SYS.02 // STREAK</span><span class="kpi-label">Workweek Streak</span></div><img class="anime-av" src="/assets/char-gojo.jpg" alt="Gojo" title="Satoru Gojo · JJK" /></div>
                 <div class="kpi-val" id="kStreak">0 days</div>
                 <div class="kpi-foot"><span id="kBestStreak">Best 0d</span><span>Mon–Fri goal</span></div>
               </div>
               <div class="kpi-card">
-                <div class="kpi-top"><span class="kpi-label">Git &amp; GitHub Output</span><img class="anime-av" src="/assets/char-hinata.jpg" alt="" /></div>
+                <div class="kpi-top"><div><span class="kpi-tag">SYS.03 // GIT &amp; PR</span><span class="kpi-label">Git &amp; GitHub Output</span></div><img class="anime-av" src="/assets/char-hinata.jpg" alt="Hinata" title="Hinata · Haikyu!!" /></div>
                 <div class="kpi-val" style="color:var(--gold);" id="kGit">0 / 0</div>
                 <div class="kpi-foot"><span id="kGitRepo">Scanning repos...</span><span id="kGitExtra">0 dirty</span></div>
               </div>
               <div class="kpi-card">
-                <div class="kpi-top"><span class="kpi-label">Flow Efficiency</span><img class="anime-av" src="/assets/char-naruto.jpg" alt="" /></div>
+                <div class="kpi-top"><div><span class="kpi-tag">SYS.04 // FLOW</span><span class="kpi-label">Upskill Focus</span></div><img class="anime-av" src="/assets/char-naruto.jpg" alt="Naruto" title="Naruto · Leaf" /></div>
                 <div class="kpi-val" style="color:var(--ok);" id="kFlow">0%</div>
                 <div class="kpi-foot"><span id="kFlowSub">0m deep work</span><span id="kInputSub">0 keys</span></div>
               </div>
@@ -591,15 +609,22 @@
               </div>
             </div>
 
-            <div class="grid-2">
-              <div class="card">
+            <div class="grid-3">
+              <div class="card" style="margin-bottom:0;">
                 <div class="card-head">
                   <h2 class="card-title">Today's Worklog Feed</h2>
-                  <span class="card-sub">Git commits &amp; productive blocks</span>
+                  <span class="card-sub">Commits &amp; productive blocks</span>
                 </div>
                 <div id="homeFeedList"></div>
               </div>
-              <div class="card">
+              <div class="card" style="margin-bottom:0;">
+                <div class="card-head">
+                  <h2 class="card-title">Focus Score &amp; Categories</h2>
+                  <span class="card-sub" id="homeFocusSub">Office 9–8 ratio</span>
+                </div>
+                <div id="homeFocusCatView"></div>
+              </div>
+              <div class="card" style="margin-bottom:0;">
                 <div class="card-head">
                   <h2 class="card-title">Top Applications Today</h2>
                   <span class="card-sub" id="homeTopAppSub">Active windows</span>
@@ -879,6 +904,7 @@
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:12.5px;">
                 <label><input type="checkbox" id="cfgQuiet" /> Quiet Background Mode (no popups, no taskbar flashes)</label>
+                <label><input type="checkbox" id="cfgMinimal" /> Minimal Mode (hide anime companions &amp; quote dock)</label>
                 <label><input type="checkbox" id="cfgWorkdays" /> Mon–Fri streak only (exclude Sat/Sun)</label>
                 <label><input type="checkbox" id="cfgClicks" /> Count clicks (Raw Input)</label>
                 <label><input type="checkbox" id="cfgKeys" /> Count keystrokes (Raw Input)</label>
@@ -1070,7 +1096,8 @@
       if (acc === "nothing-mono") b.classList.add("accent-crimson");
       else if (acc === "onepiece-ocean") b.classList.add("accent-ocean");
       else if (acc === "github-green") b.classList.add("accent-emerald");
-      if ((cfg.uiThemeMode || "obsidian-pro") === "anime-studio") b.classList.add("theme-anime");
+      // Restore iconic Upskill Anime Studio vibe by default unless user hides it explicitly
+      if (!cfg.hideAnimeAccents && cfg.uiThemeMode !== "minimal-only") b.classList.add("theme-anime");
     }
 
     function nextQuoteDock() {
@@ -1226,6 +1253,30 @@
         const w = Math.round((a.activeSeconds / maxApp) * 100);
         return '<div class="bar-row"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">' + esc(a.appName) + '</div><div class="bar-track"><div class="bar-fill" style="width:' + w + '%;"></div></div><div class="mono" style="text-align:right;color:var(--text-dim);">' + fmtDur(a.activeSeconds) + '</div></div>';
       }).join("") || '<div class="card-sub">Waiting for window activity...</div>';
+
+      // Render Focus Score Ring & Category Share
+      const fs = rep.focusScore != null ? rep.focusScore : 0;
+      const cats = (rep.effectiveCategories || []).slice(0, 5);
+      const circ = 2 * Math.PI * 30;
+      const dashOffset = circ - (circ * Math.min(100, Math.max(0, fs)) / 100);
+      const catColors = { "Coding & DevTools": "var(--accent)", "Notes & Docs": "var(--cyan)", "Design": "var(--cyan)", "Meetings & Calls": "var(--gold)", "Browser": "#64748b", "Entertainment / Social": "var(--danger)" };
+      document.getElementById("homeFocusSub").textContent = fs + "% Office focus score";
+      document.getElementById("homeFocusCatView").innerHTML =
+        '<div class="ring-wrap">' +
+          '<div style="position:relative;width:78px;height:78px;flex-shrink:0;">' +
+            '<svg class="ring-svg" viewBox="0 0 72 72">' +
+              '<circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6"/>' +
+              '<circle cx="36" cy="36" r="30" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + dashOffset.toFixed(1) + '"/>' +
+            '</svg>' +
+            '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">' +
+              '<span class="mono" style="font-size:15px;font-weight:700;">' + fs + '%</span>' +
+              '<span style="font-size:9px;color:var(--muted);">FOCUS</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cat-list">' +
+            (cats.map(c => '<div class="cat-row"><span style="display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><i class="dt-swatch" style="background:' + (catColors[c.name] || "var(--muted)") + ';margin:0;"></i>' + esc(c.name) + '</span><strong class="mono">' + fmtDur(c.seconds) + '</strong></div>').join("") || '<span class="card-sub">Tracking categories...</span>') +
+          '</div>' +
+        '</div>';
 
       renderMonthCalendar();
     }
@@ -1714,6 +1765,7 @@
         cfgAccentVal = cfg.heatmapTheme || "anime-gear5";
         document.getElementById("cfgGitRoots").value = (cfg.gitRepoRoots || []).join("\n");
         document.getElementById("cfgQuiet").checked = cfg.quietBackgroundMode !== false;
+        document.getElementById("cfgMinimal").checked = !!cfg.hideAnimeAccents;
         document.getElementById("cfgWorkdays").checked = cfg.workdaysOnlyStreak !== false;
         document.getElementById("cfgClicks").checked = cfg.trackClicks !== false;
         document.getElementById("cfgKeys").checked = cfg.trackKeyCount !== false;
@@ -1721,9 +1773,9 @@
         document.getElementById("cfgAutostart").checked = !!cfg.startWithWindows;
       }
       renderCustomSelect("cfgUiThemeHost", [
-        { value: "obsidian-pro", label: "Obsidian Studio Pro (Default)" },
-        { value: "anime-studio", label: "Anime Studio (Chibi & Quotes)" }
-      ], cfgUiThemeVal, v => { cfgUiThemeVal = v; renderCustomSelect("cfgUiThemeHost", [{ value: "obsidian-pro", label: "Obsidian Studio Pro (Default)" }, { value: "anime-studio", label: "Anime Studio (Chibi & Quotes)" }], cfgUiThemeVal, null, true); }, true);
+        { value: "anime-studio", label: "Anime Studio (Default Vibe)" },
+        { value: "obsidian-pro", label: "Obsidian Pro" }
+      ], cfgUiThemeVal, v => { cfgUiThemeVal = v; renderCustomSelect("cfgUiThemeHost", [{ value: "anime-studio", label: "Anime Studio (Default Vibe)" }, { value: "obsidian-pro", label: "Obsidian Pro" }], cfgUiThemeVal, null, true); }, true);
       renderCustomSelect("cfgAccentHost", [
         { value: "anime-gear5", label: "Studio Violet" },
         { value: "nothing-mono", label: "Crimson Mono" },
@@ -1739,13 +1791,13 @@
         badge.className = "badge gold";
       }
       const upd = DATA.updateInfo || {};
-      document.getElementById("verTag").textContent = "v" + (DATA.appVersion || "3.0.0");
-      document.getElementById("sbVer").textContent = "v" + (DATA.appVersion || "3.0.0");
+      document.getElementById("verTag").textContent = "v" + (DATA.appVersion || "3.2.0");
+      document.getElementById("sbVer").textContent = "v" + (DATA.appVersion || "3.2.0");
       document.getElementById("sbUpdDot").classList.toggle("show", !!upd.updateAvailable);
       document.getElementById("instUpdBtn").style.display = upd.updateAvailable ? "inline-flex" : "none";
       document.getElementById("updStatus").textContent = upd.updateAvailable
         ? ("Update ready: v" + upd.latestVersion)
-        : (upd.error ? ("Check note: " + upd.error) : ("Running latest v" + (DATA.appVersion || "3.0.0")));
+        : (upd.error ? ("Check note: " + upd.error) : ("Running latest v" + (DATA.appVersion || "3.2.0")));
     }
 
     document.getElementById("saveCfgBtn").addEventListener("click", async () => {
@@ -1758,6 +1810,7 @@
         heatmapTheme: cfgAccentVal,
         gitRepoRootsText: document.getElementById("cfgGitRoots").value,
         quietBackgroundMode: document.getElementById("cfgQuiet").checked,
+        hideAnimeAccents: document.getElementById("cfgMinimal").checked,
         workdaysOnlyStreak: document.getElementById("cfgWorkdays").checked,
         trackClicks: document.getElementById("cfgClicks").checked,
         trackKeyCount: document.getElementById("cfgKeys").checked,
