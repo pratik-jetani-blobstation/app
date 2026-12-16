@@ -55,12 +55,34 @@ namespace WorklogDesktop
                     if (parsed.idleThresholdSeconds < 30) parsed.idleThresholdSeconds = 180;
                     if (parsed.saveIntervalSeconds < 5) parsed.saveIntervalSeconds = 10;
                     if (parsed.dailyGoalHours <= 0) parsed.dailyGoalHours = 8.0;
+                    if (parsed.distractionNudgeMinutes <= 0) parsed.distractionNudgeMinutes = 10;
                     if (string.IsNullOrEmpty(parsed.heatmapTheme)) parsed.heatmapTheme = "anime-gear5";
                     if (parsed.preferredPort <= 0) parsed.preferredPort = 48210;
                     if (parsed.ignoredApps == null) parsed.ignoredApps = defaults.ignoredApps;
+                    else
+                    {
+                        foreach (string ia in defaults.ignoredApps)
+                        {
+                            if (!parsed.ignoredApps.Contains(ia)) parsed.ignoredApps.Add(ia);
+                        }
+                    }
                     if (parsed.ignoredTitleKeywords == null) parsed.ignoredTitleKeywords = defaults.ignoredTitleKeywords;
                     if (parsed.appAliases == null) parsed.appAliases = defaults.appAliases;
+                    else
+                    {
+                        foreach (KeyValuePair<string, string> kv in defaults.appAliases)
+                        {
+                            if (!parsed.appAliases.ContainsKey(kv.Key)) parsed.appAliases[kv.Key] = kv.Value;
+                        }
+                    }
                     if (parsed.appCategories == null) parsed.appCategories = defaults.appCategories;
+                    else
+                    {
+                        foreach (KeyValuePair<string, string> kv in defaults.appCategories)
+                        {
+                            if (!parsed.appCategories.ContainsKey(kv.Key)) parsed.appCategories[kv.Key] = kv.Value;
+                        }
+                    }
                     return parsed;
                 }
             }
@@ -135,9 +157,35 @@ namespace WorklogDesktop
             try
             {
                 string raw = File.ReadAllText(path, Encoding.UTF8).TrimStart('\uFEFF');
-                return _json.Deserialize<DailySummary>(raw);
+                return NormalizeDaily(_json.Deserialize<DailySummary>(raw));
             }
             catch { return null; }
+        }
+
+        private static DailySummary NormalizeDaily(DailySummary ds)
+        {
+            if (ds == null) return null;
+            if (ds.apps == null) ds.apps = new Dictionary<string, AppStats>(StringComparer.OrdinalIgnoreCase);
+            else ds.apps = new Dictionary<string, AppStats>(ds.apps, StringComparer.OrdinalIgnoreCase);
+
+            var cleanWins = new Dictionary<string, WindowStats>(StringComparer.OrdinalIgnoreCase);
+            if (ds.windows != null)
+            {
+                foreach (KeyValuePair<string, WindowStats> kv in ds.windows)
+                {
+                    WindowStats ex;
+                    if (cleanWins.TryGetValue(kv.Key, out ex))
+                    {
+                        ex.activeSeconds += kv.Value.activeSeconds;
+                        ex.focusCount += kv.Value.focusCount;
+                        ex.clicks += kv.Value.clicks;
+                        ex.keystrokes += kv.Value.keystrokes;
+                    }
+                    else cleanWins[kv.Key] = kv.Value;
+                }
+            }
+            ds.windows = cleanWins;
+            return ds;
         }
 
         public List<DailySummary> LoadAllDaily(DailySummary liveToday)
@@ -151,7 +199,7 @@ namespace WorklogDesktop
                     try
                     {
                         string raw = File.ReadAllText(file, Encoding.UTF8).TrimStart('\uFEFF');
-                        DailySummary ds = _json.Deserialize<DailySummary>(raw);
+                        DailySummary ds = NormalizeDaily(_json.Deserialize<DailySummary>(raw));
                         if (ds != null && !string.IsNullOrEmpty(ds.date)) map[ds.date] = ds;
                     }
                     catch { }
@@ -171,7 +219,7 @@ namespace WorklogDesktop
             catch { }
         }
 
-        public static StreakSummary ComputeStreaks(List<DailySummary> days, double goalHours, string todayStr)
+        public static StreakSummary ComputeStreaks(List<DailySummary> days, double goalHours, string todayStr, bool workdaysOnly)
         {
             StreakSummary result = new StreakSummary();
             HashSet<string> activeDates = new HashSet<string>(StringComparer.Ordinal);
@@ -185,12 +233,28 @@ namespace WorklogDesktop
             }
 
             result.activeDaysCount = activeDates.Count;
-            result.activity = CalcStreakPair(activeDates, todayStr);
-            result.goal = CalcStreakPair(goalDates, todayStr);
+            result.activity = CalcStreakPair(activeDates, todayStr, workdaysOnly);
+            result.goal = CalcStreakPair(goalDates, todayStr, workdaysOnly);
             return result;
         }
 
-        private static StreakPair CalcStreakPair(HashSet<string> dateSet, string todayStr)
+        private static bool IsWeekend(DateTime d)
+        {
+            return d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday;
+        }
+
+        private static bool OnlyWeekendsBetween(DateTime prev, DateTime cur)
+        {
+            DateTime p = prev.AddDays(1);
+            while (p < cur)
+            {
+                if (!IsWeekend(p)) return false;
+                p = p.AddDays(1);
+            }
+            return cur > prev;
+        }
+
+        private static StreakPair CalcStreakPair(HashSet<string> dateSet, string todayStr, bool workdaysOnly)
         {
             StreakPair pair = new StreakPair();
             if (dateSet.Count == 0) return pair;
@@ -203,7 +267,8 @@ namespace WorklogDesktop
             {
                 DateTime cur;
                 if (!DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out cur)) continue;
-                if (prev != DateTime.MinValue && (int)(cur - prev).TotalDays == 1) run++;
+                if (prev != DateTime.MinValue && ((int)(cur - prev).TotalDays == 1 || (workdaysOnly && OnlyWeekendsBetween(prev, cur))))
+                    run++;
                 else run = 1;
                 if (run > longest) longest = run;
                 prev = cur;
@@ -214,15 +279,34 @@ namespace WorklogDesktop
             if (!DateTime.TryParseExact(todayStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out refDate))
                 refDate = DateTime.Today;
 
-            DateTime cursor = DateTime.MinValue;
-            if (dateSet.Contains(refDate.ToString("yyyy-MM-dd"))) cursor = refDate;
-            else if (dateSet.Contains(refDate.AddDays(-1).ToString("yyyy-MM-dd"))) cursor = refDate.AddDays(-1);
+            DateTime cursor = refDate;
+            int skipBack = 0;
+            while (!dateSet.Contains(cursor.ToString("yyyy-MM-dd")) && skipBack < 4)
+            {
+                if (cursor == refDate || (workdaysOnly && IsWeekend(cursor)))
+                {
+                    cursor = cursor.AddDays(-1);
+                    skipBack++;
+                }
+                else break;
+            }
+            if (!dateSet.Contains(cursor.ToString("yyyy-MM-dd"))) { pair.current = 0; return pair; }
 
             int current = 0;
-            while (cursor != DateTime.MinValue && dateSet.Contains(cursor.ToString("yyyy-MM-dd")))
+            int safety = 0;
+            while (safety++ < 4000)
             {
-                current++;
-                cursor = cursor.AddDays(-1);
+                string key = cursor.ToString("yyyy-MM-dd");
+                if (dateSet.Contains(key))
+                {
+                    current++;
+                    cursor = cursor.AddDays(-1);
+                }
+                else if (workdaysOnly && IsWeekend(cursor))
+                {
+                    cursor = cursor.AddDays(-1);
+                }
+                else break;
             }
             pair.current = current;
             return pair;

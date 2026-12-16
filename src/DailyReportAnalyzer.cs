@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WorklogDesktop
 {
@@ -14,14 +15,37 @@ namespace WorklogDesktop
             "cricbuzz", "espn", "spotify", "steam", "epic games", "valorant", "bgmi", "chess.com"
         };
 
-        private static readonly string[] ProductiveCategories =
+        private static readonly string[] WorkBrowserKeywords =
         {
-            "Coding", "Design", "Notes & Docs"
+            "localhost", "127.0.0.1", "github", "gitlab", "bitbucket", "stackoverflow", "stackexchange",
+            "docs.", "learn.microsoft", "developer.", "devdocs", "figma", "notion", "linear", "jira",
+            "confluence", "postman", "swagger", "chatgpt", "claude", "gemini", "antigravity", "openai",
+            "aws", "azure", "gcp", "vercel", "netlify", "supabase", "firebase", "docker", "kubernetes",
+            "pull request", "issue", "commit", "console", "portal", "dashboard", "admin", "api", "nuget", "npmjs", "pypi"
         };
 
-        private static bool IsDistraction(string app, string title, string category)
+        private static readonly string[] CodingHints =
         {
-            if (string.Equals(category, "Entertainment", StringComparison.OrdinalIgnoreCase)) return true;
+            "code", "cursor", "antigravity", "terminal", "powershell", "pwsh", "postman", "dbeaver",
+            "github", "docker", "studio", "pycharm", "intellij", "rider", "webstorm", "sublime",
+            "neovim", "vim", "git", "cmd", "wsl", "datagrip", "insomnia", "bruno"
+        };
+
+        private static readonly string[] CallHints =
+        {
+            "teams", "slack", "discord", "zoom", "outlook", "whatsapp", "meet", "olk"
+        };
+
+        private static readonly string[] SystemHints =
+        {
+            "explorer", "calculator", "snipping", "taskmgr", "settings", "notepad"
+        };
+
+        public static bool IsDistraction(string app, string title, string category)
+        {
+            if (string.Equals(category, "Entertainment", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(category, "Entertainment / Social", StringComparison.OrdinalIgnoreCase))
+                return true;
             string hay = ((app ?? "") + " " + (title ?? "")).ToLowerInvariant();
             foreach (string kw in WasteKeywords)
             {
@@ -30,22 +54,91 @@ namespace WorklogDesktop
             return false;
         }
 
-        private static bool IsCoreProductive(string app, string title, string category)
+        public static string ResolveEffectiveCategory(AppConfig cfg, string app, string title)
         {
-            foreach (string c in ProductiveCategories)
+            string appLow = (app ?? "").ToLowerInvariant();
+            string titleLow = (title ?? "").ToLowerInvariant();
+
+            if (IsDistraction(app, title, "")) return "Entertainment / Social";
+
+            bool isBrowser = appLow.Contains("chrome") || appLow.Contains("edge") || appLow.Contains("brave") ||
+                             appLow.Contains("firefox") || appLow.Contains("tor-browser") || appLow.Contains("arc") || appLow.Contains("opera");
+            if (isBrowser)
             {
-                if (string.Equals(category, c, StringComparison.OrdinalIgnoreCase)) return true;
+                foreach (string wk in WorkBrowserKeywords)
+                {
+                    if (titleLow.Contains(wk)) return "Work Research";
+                }
+                return "General Browsing";
             }
-            if (IsDistraction(app, title, category)) return false;
-            if (string.Equals(category, "Chat", StringComparison.OrdinalIgnoreCase)) return false;
-            return true;
+
+            if (cfg != null && cfg.appCategories != null && !string.IsNullOrEmpty(app) && cfg.appCategories.ContainsKey(app))
+            {
+                string c = cfg.appCategories[app];
+                if (!string.Equals(c, "Other", StringComparison.OrdinalIgnoreCase) && !string.Equals(c, "Browser", StringComparison.OrdinalIgnoreCase))
+                    return c == "Coding" ? "Coding & DevTools" : (c == "Chat" ? "Meetings & Calls" : c);
+            }
+
+            foreach (string h in CodingHints) { if (appLow.Contains(h)) return "Coding & DevTools"; }
+            foreach (string h in CallHints) { if (appLow.Contains(h)) return "Meetings & Calls"; }
+            foreach (string h in SystemHints) { if (appLow.Contains(h)) return "System"; }
+            return "Other";
         }
 
-        private static string ResolveCat(AppConfig cfg, string app)
+        public static string ExtractProjectName(string app, string title)
         {
-            if (cfg != null && cfg.appCategories != null && !string.IsNullOrEmpty(app) && cfg.appCategories.ContainsKey(app))
-                return cfg.appCategories[app];
-            return "Other";
+            if (string.IsNullOrWhiteSpace(title) || title == "(Untitled)" || title == "(Private / Masked Window)") return "";
+            string appLow = (app ?? "").ToLowerInvariant();
+            string t = title.Trim();
+
+            if (appLow.Contains("cursor") || appLow.Contains("vs code") || appLow.Contains("code") || appLow.Contains("antigravity"))
+            {
+                string clean = Regex.Replace(t, @"\s+[-—]\s*(Cursor|Visual Studio Code|Antigravity IDE|Antigravity)\s*$", "", RegexOptions.IgnoreCase).Trim();
+                string[] parts = clean.Split(new[] { " - ", " — " }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2)
+                {
+                    string candidate = parts[parts.Length - 1].Trim();
+                    if (!string.IsNullOrEmpty(candidate) && candidate.Length <= 42) return candidate;
+                }
+                if (parts.Length == 1 && !string.IsNullOrEmpty(parts[0]) && parts[0].Length <= 42) return parts[0];
+            }
+
+            if (appLow.Contains("dbeaver"))
+            {
+                string[] parts = t.Split(new[] { " - " }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2) return "DB: " + parts[parts.Length - 1].Trim();
+            }
+
+            if (appLow.Contains("github"))
+            {
+                string clean = Regex.Replace(t, @"\s*[-—]\s*GitHub Desktop\s*$", "", RegexOptions.IgnoreCase).Trim();
+                if (!string.IsNullOrEmpty(clean) && clean.Length <= 42) return clean;
+            }
+
+            if (appLow.Contains("terminal") || appLow.Contains("powershell") || appLow.Contains("pwsh"))
+            {
+                Match m = Regex.Match(t, @"([A-Za-z0-9_.-]+)\\?$");
+                if (m.Success && m.Groups[1].Value.Length > 1 && m.Groups[1].Value.Length <= 36)
+                    return m.Groups[1].Value;
+            }
+
+            if (appLow.Contains("chrome") || appLow.Contains("edge") || appLow.Contains("brave") || appLow.Contains("firefox"))
+            {
+                Match gh = Regex.Match(t, @"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", RegexOptions.IgnoreCase);
+                if (gh.Success) return gh.Groups[1].Value;
+                if (t.IndexOf("localhost", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("127.0.0.1", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "Localhost Dev";
+            }
+
+            return "";
+        }
+
+        private static bool IsCoreProductiveCategory(string cat)
+        {
+            return string.Equals(cat, "Coding & DevTools", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(cat, "Work Research", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(cat, "Notes & Docs", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(cat, "Design", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string ShortTime(string iso)
@@ -72,7 +165,7 @@ namespace WorklogDesktop
             return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
         }
 
-        public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg)
+        public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg, List<NoteItem> notes)
         {
             var result = new Dictionary<string, object>();
             if (d == null) return result;
@@ -81,9 +174,14 @@ namespace WorklogDesktop
             int preOfficeActive = 0, preOfficeWaste = 0, preOfficeIdle = 0;
             int postOfficeActive = 0, postOfficeWaste = 0, postOfficeIdle = 0;
             int coreOfficeActive = 0, coreOfficeWaste = 0, coreOfficeIdle = 0;
+            int deepWorkBlocks = 0, longestDeepBlockSec = 0, currentDeepRun = 0;
 
             var wasteItems = new List<Dictionary<string, object>>();
             var wasteByApp = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var catTotals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var projTotals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var projApps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var ribbonBlocks = new List<Dictionary<string, object>>();
 
             int timelineTotalSec = 0;
             DateTime baseDate;
@@ -104,9 +202,7 @@ namespace WorklogDesktop
 
                     DateTime st, en;
                     if (!DateTime.TryParse(e.start, out st) || !DateTime.TryParse(e.end, out en) || en <= st)
-                    {
                         en = st.AddSeconds(e.seconds);
-                    }
                     double spanSec = Math.Max(1.0, (en - st).TotalSeconds);
 
                     int secPre = OverlapSeconds(st, en, baseDate, win9Start, e.seconds, spanSec);
@@ -116,6 +212,10 @@ namespace WorklogDesktop
 
                     if (e.type == "idle")
                     {
+                        if (currentDeepRun >= 1500) deepWorkBlocks++;
+                        if (currentDeepRun > longestDeepBlockSec) longestDeepBlockSec = currentDeepRun;
+                        currentDeepRun = 0;
+
                         preOfficeIdle += secPre;
                         officeIdle += secOff;
                         coreOfficeIdle += secCore;
@@ -125,7 +225,7 @@ namespace WorklogDesktop
                             officeLongIdle += secOff;
                             wasteItems.Add(new Dictionary<string, object>
                             {
-                                { "window", secCore > 0 ? "Core Office (10-7)" : "Office (9-8)" },
+                                { "window", secCore > 0 ? "Core 10–7" : "Office 9–8" },
                                 { "range", ShortTime(e.start) + " → " + ShortTime(e.end) },
                                 { "app", "Idle Break" },
                                 { "detail", "Unplanned away / idle gap >= 5m" },
@@ -133,17 +233,56 @@ namespace WorklogDesktop
                                 { "reason", "Long Idle Break" }
                             });
                         }
+                        if (secOff > 0 || e.seconds >= 60)
+                        {
+                            ribbonBlocks.Add(new Dictionary<string, object>
+                            {
+                                { "kind", "idle" }, { "start", ShortTime(e.start) }, { "end", ShortTime(e.end) },
+                                { "seconds", e.seconds }, { "label", "Idle" }
+                            });
+                        }
                         continue;
                     }
 
-                    string cat = ResolveCat(cfg, e.app);
-                    bool waste = IsDistraction(e.app, e.title, cat);
-                    bool microSwitchWaste = !waste && e.seconds < 45 && !string.Equals(cat, "Coding", StringComparison.OrdinalIgnoreCase);
+                    string effCat = ResolveEffectiveCategory(cfg, e.app, e.title);
+                    catTotals[effCat] = (catTotals.ContainsKey(effCat) ? catTotals[effCat] : 0) + e.seconds;
+
+                    string proj = ExtractProjectName(e.app, e.title);
+                    if (!string.IsNullOrEmpty(proj))
+                    {
+                        projTotals[proj] = (projTotals.ContainsKey(proj) ? projTotals[proj] : 0) + e.seconds;
+                        if (!projApps.ContainsKey(proj)) projApps[proj] = e.app ?? "";
+                    }
+
+                    bool waste = string.Equals(effCat, "Entertainment / Social", StringComparison.OrdinalIgnoreCase);
+                    bool microSwitchWaste = !waste && e.seconds < 45 && !IsCoreProductiveCategory(effCat);
+
+                    if (IsCoreProductiveCategory(effCat))
+                    {
+                        currentDeepRun += e.seconds;
+                        if (currentDeepRun > longestDeepBlockSec) longestDeepBlockSec = currentDeepRun;
+                    }
+                    else
+                    {
+                        if (currentDeepRun >= 1500) deepWorkBlocks++;
+                        currentDeepRun = 0;
+                    }
 
                     preOfficeActive += secPre;
                     officeActive += secOff;
                     coreOfficeActive += secCore;
                     postOfficeActive += secPost;
+
+                    string rKind = waste ? "waste" : (string.Equals(effCat, "Meetings & Calls", StringComparison.OrdinalIgnoreCase) ? "call" : (IsCoreProductiveCategory(effCat) ? "focus" : "other"));
+                    if (e.seconds >= 15)
+                    {
+                        ribbonBlocks.Add(new Dictionary<string, object>
+                        {
+                            { "kind", rKind }, { "start", ShortTime(e.start) }, { "end", ShortTime(e.end) },
+                            { "seconds", e.seconds }, { "label", string.IsNullOrEmpty(proj) ? (e.app ?? effCat) : proj },
+                            { "cat", effCat }
+                        });
+                    }
 
                     if (waste)
                     {
@@ -159,28 +298,51 @@ namespace WorklogDesktop
                         {
                             wasteItems.Add(new Dictionary<string, object>
                             {
-                                { "window", secOff > 0 ? (secCore > 0 ? "Core Office (10-7)" : "Office (9-8)") : "Outside 9-8" },
+                                { "window", secOff > 0 ? (secCore > 0 ? "Core 10–7" : "Office 9–8") : "Outside 9–8" },
                                 { "range", ShortTime(e.start) + " → " + ShortTime(e.end) },
                                 { "app", appKey },
-                                { "detail", string.IsNullOrEmpty(e.title) ? cat : e.title },
+                                { "detail", string.IsNullOrEmpty(e.title) ? effCat : e.title },
                                 { "seconds", e.seconds },
-                                { "reason", "Distraction / Non-Work" }
+                                { "reason", "Distraction / Leisure" }
                             });
                         }
                     }
-                    else
+                    else if (secOff > 0)
                     {
-                        if (secOff > 0)
+                        if (microSwitchWaste) officeWaste += secOff;
+                        else officeProductive += secOff;
+                    }
+                }
+                if (currentDeepRun >= 1500) deepWorkBlocks++;
+            }
+
+            // Recompute accurate categories & projects from WindowStats / AppStats when timeline is sparse
+            if (catTotals.Count == 0 && d.apps != null)
+            {
+                if (d.windows != null && d.windows.Count > 0)
+                {
+                    foreach (WindowStats w in d.windows.Values)
+                    {
+                        string ec = ResolveEffectiveCategory(cfg, w.appName, w.title);
+                        catTotals[ec] = (catTotals.ContainsKey(ec) ? catTotals[ec] : 0) + w.activeSeconds;
+                        string pr = ExtractProjectName(w.appName, w.title);
+                        if (!string.IsNullOrEmpty(pr))
                         {
-                            if (IsCoreProductive(e.app, e.title, cat) && !microSwitchWaste) officeProductive += secOff;
-                            else if (microSwitchWaste) officeWaste += secOff;
-                            else officeProductive += secOff;
+                            projTotals[pr] = (projTotals.ContainsKey(pr) ? projTotals[pr] : 0) + w.activeSeconds;
+                            if (!projApps.ContainsKey(pr)) projApps[pr] = w.appName ?? "";
                         }
+                    }
+                }
+                else
+                {
+                    foreach (AppStats a in d.apps.Values)
+                    {
+                        string ec = ResolveEffectiveCategory(cfg, a.appName, "");
+                        catTotals[ec] = (catTotals.ContainsKey(ec) ? catTotals[ec] : 0) + a.activeSeconds;
                     }
                 }
             }
 
-            // Graceful fallback for days whose hourly buckets exceed timeline span
             if (timelineTotalSec < (d.activeSeconds + d.idleSeconds) / 2 && d.hourly != null)
             {
                 officeActive = 0; officeIdle = 0; officeProductive = 0; officeWaste = 0;
@@ -190,43 +352,38 @@ namespace WorklogDesktop
 
                 foreach (HourBucket hb in d.hourly)
                 {
-                    if (hb.hour < 9)
-                    {
-                        preOfficeActive += hb.activeSeconds;
-                        preOfficeIdle += hb.idleSeconds;
-                    }
+                    if (hb.hour < 9) { preOfficeActive += hb.activeSeconds; preOfficeIdle += hb.idleSeconds; }
                     else if (hb.hour < 20)
                     {
-                        officeActive += hb.activeSeconds;
-                        officeIdle += hb.idleSeconds;
-                        officeProductive += hb.activeSeconds;
-                        if (hb.hour >= 10 && hb.hour < 19)
-                        {
-                            coreOfficeActive += hb.activeSeconds;
-                            coreOfficeIdle += hb.idleSeconds;
-                        }
+                        officeActive += hb.activeSeconds; officeIdle += hb.idleSeconds; officeProductive += hb.activeSeconds;
+                        if (hb.hour >= 10 && hb.hour < 19) { coreOfficeActive += hb.activeSeconds; coreOfficeIdle += hb.idleSeconds; }
                     }
-                    else
-                    {
-                        postOfficeActive += hb.activeSeconds;
-                        postOfficeIdle += hb.idleSeconds;
-                    }
+                    else { postOfficeActive += hb.activeSeconds; postOfficeIdle += hb.idleSeconds; }
                 }
-                if (d.apps != null)
+                int wSum = 0;
+                if (catTotals.ContainsKey("Entertainment / Social")) wSum = catTotals["Entertainment / Social"];
+                if (wSum > 0)
                 {
-                    foreach (AppStats a in d.apps.Values)
-                    {
-                        string cat = string.IsNullOrEmpty(a.category) ? ResolveCat(cfg, a.appName) : a.category;
-                        if (IsDistraction(a.appName, "", cat))
-                        {
-                            int w = a.activeSeconds;
-                            wasteByApp[a.appName] = w;
-                            officeWaste += Math.Min(officeProductive, w);
-                            officeProductive = Math.Max(0, officeProductive - w);
-                        }
-                    }
+                    officeWaste = Math.Min(officeProductive, wSum);
+                    officeProductive = Math.Max(0, officeProductive - officeWaste);
                 }
             }
+
+            var categoryList = new List<Dictionary<string, object>>();
+            foreach (KeyValuePair<string, int> kv in catTotals)
+            {
+                if (kv.Value > 0) categoryList.Add(new Dictionary<string, object> { { "name", kv.Key }, { "seconds", kv.Value } });
+            }
+            categoryList.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+
+            var projectList = new List<Dictionary<string, object>>();
+            foreach (KeyValuePair<string, int> kv in projTotals)
+            {
+                if (kv.Value >= 15)
+                    projectList.Add(new Dictionary<string, object> { { "name", kv.Key }, { "seconds", kv.Value }, { "app", projApps.ContainsKey(kv.Key) ? projApps[kv.Key] : "" } });
+            }
+            projectList.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+            if (projectList.Count > 10) projectList = projectList.GetRange(0, 10);
 
             int outsideActive = preOfficeActive + postOfficeActive;
             int outsideWaste = preOfficeWaste + postOfficeWaste;
@@ -243,52 +400,44 @@ namespace WorklogDesktop
 
                     if (hb.activeSeconds > 0 || hb.idleSeconds > 0 || (hb.hour >= 9 && hb.hour < 20))
                     {
-                        string slotTag = hb.hour < 9 ? "Before 9 AM" : (hb.hour < 10 ? "Office Prep (9-10)" : (hb.hour < 19 ? "Core Office (10-7)" : (hb.hour < 20 ? "Office Wrap (7-8)" : "After 8 PM")));
+                        string slotTag = hb.hour < 9 ? "Before 9 AM" : (hb.hour < 10 ? "Office Prep (9–10)" : (hb.hour < 19 ? "Core Office (10–7)" : (hb.hour < 20 ? "Office Wrap (7–8)" : "After 8 PM")));
                         hourlyBreakdown.Add(new Dictionary<string, object>
                         {
-                            { "hour", hb.hour },
-                            { "label", hb.hour.ToString("00") + ":00" },
-                            { "slot", slotTag },
+                            { "hour", hb.hour }, { "label", hb.hour.ToString("00") + ":00" }, { "slot", slotTag },
                             { "inOffice", hb.hour >= 9 && hb.hour < 20 },
-                            { "activeSeconds", hb.activeSeconds },
-                            { "idleSeconds", hb.idleSeconds },
-                            { "switches", hb.switches },
-                            { "clicks", hb.clicks },
-                            { "keystrokes", hb.keystrokes }
+                            { "activeSeconds", hb.activeSeconds }, { "idleSeconds", hb.idleSeconds },
+                            { "switches", hb.switches }, { "clicks", hb.clicks }, { "keystrokes", hb.keystrokes }
                         });
                     }
                 }
             }
 
-            // Sort waste log descending by duration & cap to top 20 items
-            wasteItems.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
-            {
-                return ((int)b["seconds"]).CompareTo((int)a["seconds"]);
-            });
+            wasteItems.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
             if (wasteItems.Count > 20) wasteItems = wasteItems.GetRange(0, 20);
 
             int officeTrackedTotal = officeActive + officeIdle;
-            int excessIdleWaste = Math.Max(0, officeLongIdle - 1800); // >30m long breaks inside office
+            int excessIdleWaste = Math.Max(0, officeLongIdle - 1800);
             int totalOfficeWasted = officeWaste + excessIdleWaste;
             int officeDenom = Math.Max(1, officeActive + excessIdleWaste);
             int focusScore = (int)Math.Round(Math.Max(0.0, Math.Min(100.0, (officeProductive * 100.0) / officeDenom)));
             if (officeActive == 0 && d.activeSeconds == 0) focusScore = 0;
 
-            // Find top distraction app name
-            string topWaster = "";
-            int topWasterSec = 0;
+            string topWaster = ""; int topWasterSec = 0;
             foreach (KeyValuePair<string, int> kv in wasteByApp)
             {
                 if (kv.Value > topWasterSec) { topWasterSec = kv.Value; topWaster = kv.Key; }
             }
 
             var improvements = BuildImprovementSteps(d, officeActive, officeProductive, officeWaste, officeLongIdle, officeSwitches, preOfficeActive, postOfficeActive, topWaster, topWasterSec);
+            string eodSummary = BuildEodSummary(d, focusScore, officeProductive, projectList, notes);
 
             result["date"] = d.date;
             result["bootLabel"] = ShortTime(d.bootTime);
             result["firstSeenLabel"] = ShortTime(d.firstSeen);
             result["endLabel"] = ShortTime(!string.IsNullOrEmpty(d.shutdownTime) ? d.shutdownTime : d.lastSeen);
             result["focusScore"] = focusScore;
+            result["deepWorkBlocks"] = deepWorkBlocks;
+            result["longestDeepBlockSec"] = longestDeepBlockSec;
             result["officeActiveSec"] = officeActive;
             result["officeProductiveSec"] = officeProductive;
             result["officeWasteSec"] = officeWaste;
@@ -304,17 +453,129 @@ namespace WorklogDesktop
             result["preOfficeActiveSec"] = preOfficeActive;
             result["postOfficeActiveSec"] = postOfficeActive;
             result["officeTrackedSec"] = officeTrackedTotal;
+            result["effectiveCategories"] = categoryList;
+            result["projects"] = projectList;
+            result["ribbonBlocks"] = ribbonBlocks;
             result["wasteItems"] = wasteItems;
             result["hourlyBreakdown"] = hourlyBreakdown;
             result["improvements"] = improvements;
+            result["eodSummary"] = eodSummary;
             return result;
         }
 
+        private static string BuildEodSummary(DailySummary d, int focusScore, int officeProductive, List<Dictionary<string, object>> projects, List<NoteItem> notes)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("Worklog EOD Summary · " + d.date);
+            sb.AppendLine("- Active Focus (9–8): " + FmtDur(officeProductive) + " (" + focusScore + "% Focus Score)");
+            if (projects.Count > 0)
+            {
+                sb.AppendLine("- Projects Worked:");
+                for (int i = 0; i < Math.Min(4, projects.Count); i++)
+                    sb.AppendLine("  • " + projects[i]["name"] + " (" + FmtDur((int)projects[i]["seconds"]) + ")");
+            }
+            if (notes != null && notes.Count > 0)
+            {
+                int added = 0;
+                foreach (NoteItem n in notes)
+                {
+                    if (n.archived) continue;
+                    string line = ((n.title ?? "") + " " + (n.content ?? "")).Trim().Replace("\r", "").Replace("\n", " / ");
+                    if (string.IsNullOrEmpty(line)) continue;
+                    if (added == 0) sb.AppendLine("- Notes / Updates:");
+                    if (line.Length > 100) line = line.Substring(0, 97) + "...";
+                    sb.AppendLine("  • " + line);
+                    if (++added >= 3) break;
+                }
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        public static Dictionary<string, object> BuildWeeklyInsights(List<DailySummary> allDays, AppConfig cfg, string endDateStr)
+        {
+            DateTime endDt;
+            if (!DateTime.TryParseExact(endDateStr ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out endDt))
+                endDt = DateTime.Today;
+            DateTime startDt = endDt.AddDays(-6);
+            DateTime prevStart = endDt.AddDays(-13);
+
+            int[] hourActive = new int[24];
+            int weekAct = 0, weekProd = 0, weekWaste = 0, scoreSum = 0, scoreDays = 0;
+            int prevScoreSum = 0, prevScoreDays = 0;
+            var weekProj = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (DailySummary d in allDays)
+            {
+                DateTime dd;
+                if (!DateTime.TryParseExact(d.date ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dd)) continue;
+                if (dd >= prevStart && dd < startDt)
+                {
+                    var pr = Analyze(d, cfg, null);
+                    int ps = pr.ContainsKey("focusScore") ? (int)pr["focusScore"] : 0;
+                    if (d.activeSeconds >= 60) { prevScoreSum += ps; prevScoreDays++; }
+                    continue;
+                }
+                if (dd < startDt || dd > endDt) continue;
+
+                var rep = Analyze(d, cfg, null);
+                weekAct += d.activeSeconds;
+                weekProd += rep.ContainsKey("officeProductiveSec") ? (int)rep["officeProductiveSec"] : 0;
+                weekWaste += rep.ContainsKey("officeTotalWastedSec") ? (int)rep["officeTotalWastedSec"] : 0;
+                if (d.activeSeconds >= 60)
+                {
+                    scoreSum += rep.ContainsKey("focusScore") ? (int)rep["focusScore"] : 0;
+                    scoreDays++;
+                }
+                if (d.hourly != null)
+                {
+                    for (int h = 0; h < Math.Min(24, d.hourly.Count); h++)
+                        hourActive[h] += d.hourly[h].activeSeconds;
+                }
+                if (rep.ContainsKey("projects"))
+                {
+                    var projs = (List<Dictionary<string, object>>)rep["projects"];
+                    foreach (var p in projs)
+                    {
+                        string nm = (string)p["name"];
+                        weekProj[nm] = (weekProj.ContainsKey(nm) ? weekProj[nm] : 0) + (int)p["seconds"];
+                    }
+                }
+            }
+
+            int bestH = 10, bestSec = -1;
+            for (int h = 0; h < 24; h++)
+            {
+                if (hourActive[h] > bestSec) { bestSec = hourActive[h]; bestH = h; }
+            }
+
+            var topProjList = new List<Dictionary<string, object>>();
+            foreach (KeyValuePair<string, int> kv in weekProj)
+                topProjList.Add(new Dictionary<string, object> { { "name", kv.Key }, { "seconds", kv.Value } });
+            topProjList.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+            if (topProjList.Count > 6) topProjList = topProjList.GetRange(0, 6);
+
+            var hourBars = new List<Dictionary<string, object>>();
+            for (int h = 0; h < 24; h++)
+                hourBars.Add(new Dictionary<string, object> { { "hour", h }, { "label", h.ToString("00") }, { "activeSeconds", hourActive[h] } });
+
+            return new Dictionary<string, object>
+            {
+                { "rangeLabel", startDt.ToString("MMM dd", CultureInfo.InvariantCulture) + " – " + endDt.ToString("MMM dd", CultureInfo.InvariantCulture) },
+                { "activeDays", scoreDays },
+                { "avgFocusScore", scoreDays > 0 ? (int)Math.Round(scoreSum / (double)scoreDays) : 0 },
+                { "prevFocusScore", prevScoreDays > 0 ? (int)Math.Round(prevScoreSum / (double)prevScoreDays) : 0 },
+                { "totalActiveSec", weekAct },
+                { "officeProductiveSec", weekProd },
+                { "officeWasteSec", weekWaste },
+                { "peakHourLabel", bestSec > 0 ? bestH.ToString("00") + ":00 – " + ((bestH + 1) % 24).ToString("00") + ":00" : "--:--" },
+                { "hourlyPattern", hourBars },
+                { "topProjects", topProjList }
+            };
+        }
+
         private static List<Dictionary<string, object>> BuildImprovementSteps(
-            DailySummary d,
-            int officeActive, int officeProductive, int officeWaste, int officeLongIdle,
-            int officeSwitches, int preOfficeActive, int postOfficeActive,
-            string topWaster, int topWasterSec)
+            DailySummary d, int officeActive, int officeProductive, int officeWaste, int officeLongIdle,
+            int officeSwitches, int preOfficeActive, int postOfficeActive, string topWaster, int topWasterSec)
         {
             var steps = new List<Dictionary<string, object>>();
 
@@ -325,7 +586,7 @@ namespace WorklogDesktop
                     { "tag", "CUT DISTRACTION" },
                     { "title", "Trim " + topWaster + " during Office 10–7" },
                     { "impact", "Saves " + FmtDur(topWasterSec) },
-                    { "detail", topWaster + " took " + FmtDur(topWasterSec) + " today. Block or mute it between 10:00 and 19:00 and move leisure browsing after 20:00." }
+                    { "detail", topWaster + " took " + FmtDur(topWasterSec) + " today. Mute or park leisure tabs until after 19:30." }
                 });
             }
             else if (officeWaste >= 120)
@@ -335,7 +596,7 @@ namespace WorklogDesktop
                     { "tag", "FOCUS HYGIENE" },
                     { "title", "Reclaim fragmented micro-breaks" },
                     { "impact", "Saves " + FmtDur(officeWaste) },
-                    { "detail", FmtDur(officeWaste) + " went into short context switches & non-work tabs in the 9–8 window. Group quick checks at 13:00 and 17:00." }
+                    { "detail", FmtDur(officeWaste) + " went into short context switches & non-work tabs in 9–8. Batch quick checks at 13:00 and 17:00." }
                 });
             }
 
@@ -347,7 +608,7 @@ namespace WorklogDesktop
                     { "tag", "OFFICE IDLE GAP" },
                     { "title", "Tighten long breaks inside 09:00–20:00" },
                     { "impact", "Saves " + FmtDur(excess) },
-                    { "detail", "Logged " + FmtDur(officeLongIdle) + " in idle gaps >= 5m during office hours (30m allowance exceeded by " + FmtDur(excess) + "). Use 50m focus / 10m scheduled breaks." }
+                    { "detail", "Logged " + FmtDur(officeLongIdle) + " in idle gaps >= 5m during office hours. Try 50m sprint / 10m deliberate break." }
                 });
             }
 
@@ -360,7 +621,7 @@ namespace WorklogDesktop
                     { "tag", "DEEP WORK" },
                     { "title", "Lower context-switching pace (" + Math.Round(swPerHr) + "/hr)" },
                     { "impact", "+15–20% Focus" },
-                    { "detail", "You switched apps " + officeSwitches + " times in office hours. Keep only 1 editor + 1 browser workspace open during 10:00–13:00 deep work." }
+                    { "detail", "Switched apps " + officeSwitches + " times in office hours. Run a 50m Focus Sprint with only 1 IDE + 1 doc window." }
                 });
             }
 
@@ -371,18 +632,18 @@ namespace WorklogDesktop
                     { "tag", "AFTER 8 PM BOUNDARY" },
                     { "title", "Shift late screen time into 09:00–19:00" },
                     { "impact", FmtDur(postOfficeActive) + " late" },
-                    { "detail", "Spent " + FmtDur(postOfficeActive) + " on laptop after 20:00. Finish priority tasks inside your 10–7 window so evenings stay rested." }
+                    { "detail", "Spent " + FmtDur(postOfficeActive) + " on laptop after 20:00. Finish priority tasks inside your 10–7 window." }
                 });
             }
 
-            if (officeActive > 0 && officeActive < 21600) // < 6h inside 9-8 window
+            if (officeActive > 0 && officeActive < 21600)
             {
                 steps.Add(new Dictionary<string, object>
                 {
                     { "tag", "OFFICE UTILIZATION" },
                     { "title", "Build steady 6h+ deep time in 09:00–20:00" },
                     { "impact", FmtDur(Math.Max(0, 21600 - officeActive)) + " upside" },
-                    { "detail", "Currently " + FmtDur(officeActive) + " active inside the 09:00–20:00 office window. Lock a 2-hour no-distraction morning block starting by 10:00." }
+                    { "detail", "Currently " + FmtDur(officeActive) + " active inside 09:00–20:00. Start a morning sprint block right by 10:00." }
                 });
             }
 
@@ -393,10 +654,9 @@ namespace WorklogDesktop
                     { "tag", "STRONG EXECUTION" },
                     { "title", "Maintain today's 9–8 focus rhythm" },
                     { "impact", "On Track" },
-                    { "detail", "Clean ratio of productive time (" + FmtDur(officeProductive) + ") vs low waste inside office hours. Keep pre-9am (" + FmtDur(preOfficeActive) + ") and post-8pm light." }
+                    { "detail", "Clean ratio of productive time (" + FmtDur(officeProductive) + ") vs minimal waste inside office hours." }
                 });
             }
-
             return steps;
         }
 
@@ -410,10 +670,10 @@ namespace WorklogDesktop
             return Math.Max(0, (int)Math.Round(entryTotalSec * (overlap / spanSec)));
         }
 
-        public static string BuildStandaloneHtml(DailySummary d, AppConfig cfg)
+        public static string BuildStandaloneHtml(DailySummary d, AppConfig cfg, List<NoteItem> notes)
         {
-            if (d == null) return "<html><body style='background:#0b0916;color:#f4f4f5;font-family:sans-serif;padding:32px;'><h2>No data found for selected date.</h2></body></html>";
-            var rep = Analyze(d, cfg);
+            if (d == null) return "<html><body style='background:#09090e;color:#f4f4f5;font-family:sans-serif;padding:32px;'><h2>No data found for selected date.</h2></body></html>";
+            var rep = Analyze(d, cfg, notes);
             int focusScore = (int)rep["focusScore"];
             int offProd = (int)rep["officeProductiveSec"];
             int offWaste = (int)rep["officeTotalWastedSec"];
@@ -422,17 +682,20 @@ namespace WorklogDesktop
             int outWaste = (int)rep["outsideWasteSec"];
             var wasteItems = (List<Dictionary<string, object>>)rep["wasteItems"];
             var improvements = (List<Dictionary<string, object>>)rep["improvements"];
+            var projects = (List<Dictionary<string, object>>)rep["projects"];
             var hours = (List<Dictionary<string, object>>)rep["hourlyBreakdown"];
+            string eod = (string)rep["eodSummary"];
 
             StringBuilder sb = new StringBuilder();
             sb.Append("<!doctype html><html><head><meta charset='utf-8'/><title>Worklog Daily Report - ").Append(HtmlEsc(d.date)).Append("</title>");
-            sb.Append("<style>body{margin:0;padding:28px;background:#07060d;color:#f5f3ff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}");
-            sb.Append(".wrap{max-width:1040px;margin:0 auto;}.card{background:#120f1e;border:1px solid rgba(168,85,247,0.3);border-radius:16px;padding:18px 20px;margin-bottom:16px;}");
+            sb.Append("<style>body{margin:0;padding:28px;background:#09090e;color:#f5f3ff;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif;}");
+            sb.Append(".wrap{max-width:1040px;margin:0 auto;}.card{background:#111119;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:18px 20px;margin-bottom:16px;}");
             sb.Append(".grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;}");
-            sb.Append(".val{font-size:24px;font-weight:700;margin-top:4px;color:#c084fc;}.muted{color:#9b95b3;font-size:12px;}");
+            sb.Append(".val{font-size:24px;font-weight:700;margin-top:4px;color:#c084fc;}.muted{color:#9ca3af;font-size:12px;}");
             sb.Append("table{width:100%;border-collapse:collapse;font-size:13px;}th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:left;}");
-            sb.Append(".pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(168,85,247,0.18);color:#d8b4fe;font-size:11px;font-weight:600;}</style></head><body><div class='wrap'>");
-            sb.Append("<h1>Worklog Full-Day Report · ").Append(HtmlEsc(d.date)).Append("</h1>");
+            sb.Append("pre{white-space:pre-wrap;font-family:'Cascadia Mono',Consolas,monospace;font-size:12px;background:#0b0b12;padding:12px;border-radius:10px;}");
+            sb.Append(".pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(139,92,246,0.18);color:#d8b4fe;font-size:11px;font-weight:600;}</style></head><body><div class='wrap'>");
+            sb.Append("<h1>Worklog Daily Studio Report · ").Append(HtmlEsc(d.date)).Append("</h1>");
             sb.Append("<p class='muted'>Office Window: 09:00–20:00 (Core 10:00–19:00) · Boot ").Append(HtmlEsc((string)rep["bootLabel"])).Append(" → End ").Append(HtmlEsc((string)rep["endLabel"])).Append("</p>");
             sb.Append("<div class='grid'>");
             sb.Append("<div class='card'><div class='muted'>OFFICE FOCUS SCORE</div><div class='val'>").Append(focusScore).Append("%</div></div>");
@@ -441,27 +704,31 @@ namespace WorklogDesktop
             sb.Append("<div class='card'><div class='muted'>OUTSIDE 9–8 (BOOT/NIGHT)</div><div class='val' style='color:#fbbf24'>").Append(FmtDur(outAct)).Append("</div><div class='muted'>Waste ").Append(FmtDur(outWaste)).Append("</div></div>");
             sb.Append("</div>");
 
+            if (projects.Count > 0)
+            {
+                sb.Append("<div class='card'><h2>Projects Worked</h2>");
+                foreach (var pr in projects)
+                    sb.Append("<span class='pill' style='margin:0 8px 6px 0;'>").Append(HtmlEsc((string)pr["name"])).Append(" · ").Append(FmtDur((int)pr["seconds"])).Append("</span>");
+                sb.Append("</div>");
+            }
+
+            sb.Append("<div class='card'><h2>End-of-Day Standup Summary</h2><pre>").Append(HtmlEsc(eod)).Append("</pre></div>");
+
             sb.Append("<div class='card'><h2>How to Do Better Today</h2>");
             int idx = 1;
             foreach (var st in improvements)
-            {
                 sb.Append("<p><b>").Append(idx++).Append(". ").Append(HtmlEsc((string)st["title"])).Append("</b> <span class='pill'>").Append(HtmlEsc((string)st["impact"])).Append("</span><br/><span class='muted'>").Append(HtmlEsc((string)st["detail"])).Append("</span></p>");
-            }
             sb.Append("</div>");
 
             sb.Append("<div class='card'><h2>Time Waste &amp; Long Idle Log</h2><table><thead><tr><th>Window</th><th>Time</th><th>App</th><th>Reason</th><th>Duration</th></tr></thead><tbody>");
             if (wasteItems.Count == 0) sb.Append("<tr><td colspan='5' class='muted'>Zero major time-waste blocks detected for this day.</td></tr>");
             foreach (var w in wasteItems)
-            {
                 sb.Append("<tr><td>").Append(HtmlEsc((string)w["window"])).Append("</td><td>").Append(HtmlEsc((string)w["range"])).Append("</td><td>").Append(HtmlEsc((string)w["app"])).Append("</td><td>").Append(HtmlEsc((string)w["reason"])).Append("</td><td>").Append(FmtDur((int)w["seconds"])).Append("</td></tr>");
-            }
             sb.Append("</tbody></table></div>");
 
-            sb.Append("<div class='card'><h2>Hour-by-Hour Timeline</h2><table><thead><tr><th>Hour</th><th>Slot</th><th>Active</th><th>Idle</th><th>App Switches</th></tr></thead><tbody>");
+            sb.Append("<div class='card'><h2>Hour-by-Hour Timeline</h2><table><thead><tr><th>Hour</th><th>Slot</th><th>Active</th><th>Idle</th><th>Switches</th></tr></thead><tbody>");
             foreach (var h in hours)
-            {
                 sb.Append("<tr><td>").Append(HtmlEsc((string)h["label"])).Append("</td><td>").Append(HtmlEsc((string)h["slot"])).Append("</td><td>").Append(FmtDur((int)h["activeSeconds"])).Append("</td><td>").Append(FmtDur((int)h["idleSeconds"])).Append("</td><td>").Append((int)h["switches"]).Append("</td></tr>");
-            }
             sb.Append("</tbody></table></div></div></body></html>");
             return sb.ToString();
         }

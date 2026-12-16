@@ -39,8 +39,15 @@ namespace WorklogDesktop
 
         private IntPtr _mouseHook = IntPtr.Zero;
         private IntPtr _keyboardHook = IntPtr.Zero;
-        private NativeWin32.LowLevelHookProc _mouseProc;
-        private NativeWin32.LowLevelHookProc _keyboardProc;
+        private RawInputMonitor _rawMonitor;
+
+        private bool _sprintActive;
+        private DateTime _sprintEndUtc;
+        private int _sprintDurationMin;
+        private string _sprintLabel = "Deep Work";
+        private string _lastWorkProject = "";
+        private int _distractionStreakSec;
+        private bool _nudgeSentForStreak;
 
         private int _pendingLeftClicks;
         private int _pendingRightClicks;
@@ -110,8 +117,20 @@ namespace WorklogDesktop
                 _today.lastSeen = nowIso;
                 HourBucket bucket = _today.hourly[hour];
 
+                if (_sprintActive && DateTime.UtcNow >= _sprintEndUtc)
+                {
+                    _sprintActive = false;
+                    string sLabel = _sprintLabel;
+                    int sMin = _sprintDurationMin;
+                    AddMilestone("Focus Sprint Done (" + sMin + "m: " + sLabel + ")", nowIso);
+                    if (NotificationRequested != null)
+                        NotificationRequested("Focus Sprint Complete (" + sMin + "m)", "Great work on " + sLabel + "! Take a short 5–10m breather.");
+                }
+
                 if (nowIdle)
                 {
+                    _distractionStreakSec = 0;
+                    _nudgeSentForStreak = false;
                     if (!_isIdle)
                     {
                         _isIdle = true;
@@ -141,13 +160,36 @@ namespace WorklogDesktop
                 bool appChanged = resumed || !string.Equals(_lastAppName, appName, StringComparison.OrdinalIgnoreCase);
                 bool winChanged = appChanged || !string.Equals(_lastWindowTitle, title, StringComparison.Ordinal);
 
+                string effCategory = DailyReportAnalyzer.ResolveEffectiveCategory(_config, appName, title);
+                string proj = DailyReportAnalyzer.ExtractProjectName(appName, title);
+                if (!string.IsNullOrEmpty(proj)) _lastWorkProject = proj;
+
+                if (DailyReportAnalyzer.IsDistraction(appName, title, effCategory))
+                {
+                    _distractionStreakSec += stepSec;
+                    if (_config.enableDistractionNudge && !_nudgeSentForStreak && now.Hour >= 10 && now.Hour < 19 &&
+                        _distractionStreakSec >= Math.Max(1, _config.distractionNudgeMinutes) * 60)
+                    {
+                        _nudgeSentForStreak = true;
+                        int mins = Math.Max(1, _distractionStreakSec / 60);
+                        string targetBack = !string.IsNullOrEmpty(_lastWorkProject) ? _lastWorkProject : "your core work";
+                        if (NotificationRequested != null)
+                            NotificationRequested("Luffy Focus Nudge (" + mins + "m)", appName + " inside 10–7 — ready to jump back to " + targetBack + "?");
+                    }
+                }
+                else
+                {
+                    _distractionStreakSec = 0;
+                    _nudgeSentForStreak = false;
+                }
+
                 AppStats appStats;
                 if (!_today.apps.TryGetValue(appName, out appStats))
                 {
-                    appStats = new AppStats { appName = appName, processName = procName, category = ResolveCategory(appName) };
+                    appStats = new AppStats { appName = appName, processName = procName, category = effCategory };
                     _today.apps[appName] = appStats;
                 }
-                if (string.IsNullOrEmpty(appStats.category)) appStats.category = ResolveCategory(appName);
+                appStats.category = effCategory;
 
                 if (isNewLaunch)
                 {
@@ -196,12 +238,10 @@ namespace WorklogDesktop
 
         private string ResolveCategory(string appName)
         {
-            if (_config.appCategories != null && _config.appCategories.ContainsKey(appName))
-                return _config.appCategories[appName];
-            return "Other";
+            return DailyReportAnalyzer.ResolveEffectiveCategory(_config, appName, "");
         }
 
-        public NoteItem SaveNoteItem(string id, string content)
+        public NoteItem SaveNoteItem(string id, string content, string color, bool? archived)
         {
             string nowIso = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             lock (_lock)
@@ -219,17 +259,66 @@ namespace WorklogDesktop
                     item = new NoteItem
                     {
                         id = Guid.NewGuid().ToString("N").Substring(0, 10),
-                        createdAt = nowIso
+                        createdAt = nowIso,
+                        color = "default",
+                        archived = false
                     };
                     _notes.Insert(0, item);
                 }
                 item.title = "";
-                item.content = (content ?? "").Trim();
+                if (content != null) item.content = content.Trim();
                 item.tag = "";
                 item.pinned = false;
+                if (!string.IsNullOrEmpty(color)) item.color = color.Trim().ToLowerInvariant();
+                if (archived.HasValue) item.archived = archived.Value;
                 item.updatedAt = nowIso;
                 _storage.SaveNotesList(_notes);
                 return item;
+            }
+        }
+
+        public void ToggleNoteArchive(string id, bool archived)
+        {
+            lock (_lock)
+            {
+                foreach (NoteItem n in _notes)
+                {
+                    if (string.Equals(n.id, id, StringComparison.Ordinal))
+                    {
+                        n.archived = archived;
+                        n.updatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                        break;
+                    }
+                }
+                _storage.SaveNotesList(_notes);
+            }
+        }
+
+        public void StartSprint(int minutes, string label)
+        {
+            int mins = Math.Max(5, Math.Min(180, minutes <= 0 ? 50 : minutes));
+            string lbl = string.IsNullOrWhiteSpace(label) ? (!string.IsNullOrEmpty(_lastWorkProject) ? _lastWorkProject : "Deep Work") : label.Trim();
+            string nowIso = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss");
+            lock (_lock)
+            {
+                _sprintActive = true;
+                _sprintDurationMin = mins;
+                _sprintLabel = lbl;
+                _sprintEndUtc = DateTime.UtcNow.AddMinutes(mins);
+                AddMilestone("Sprint Started (" + mins + "m: " + lbl + ")", nowIso);
+            }
+        }
+
+        public void StopSprint()
+        {
+            string nowIso = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss");
+            lock (_lock)
+            {
+                if (_sprintActive)
+                {
+                    _sprintActive = false;
+                    AddMilestone("Sprint Ended Early (" + _sprintLabel + ")", nowIso);
+                }
             }
         }
 
@@ -246,10 +335,12 @@ namespace WorklogDesktop
         {
             List<DailySummary> days;
             AppConfig cfg;
+            List<NoteItem> notes;
             lock (_lock)
             {
                 cfg = GetConfigCopy();
                 days = _storage.LoadAllDaily(_today);
+                notes = new List<NoteItem>(_notes);
             }
             DailySummary target = null;
             foreach (DailySummary d in days)
@@ -257,7 +348,7 @@ namespace WorklogDesktop
                 if (string.Equals(d.date, dateStr, StringComparison.Ordinal)) { target = d; break; }
             }
             if (target == null && days.Count > 0) target = days[days.Count - 1];
-            return DailyReportAnalyzer.BuildStandaloneHtml(target, cfg);
+            return DailyReportAnalyzer.BuildStandaloneHtml(target, cfg, notes);
         }
 
         public void SaveNow() { lock (_lock) { _storage.SaveDaily(_today); } }
@@ -283,6 +374,14 @@ namespace WorklogDesktop
                     if (idle >= 30 && idle <= 3600) _config.idleThresholdSeconds = idle;
                 }
                 if (incoming.ContainsKey("autoCheckUpdates")) _config.autoCheckUpdates = Convert.ToBoolean(incoming["autoCheckUpdates"]);
+                if (incoming.ContainsKey("workdaysOnlyStreak")) _config.workdaysOnlyStreak = Convert.ToBoolean(incoming["workdaysOnlyStreak"]);
+                if (incoming.ContainsKey("enableDistractionNudge")) _config.enableDistractionNudge = Convert.ToBoolean(incoming["enableDistractionNudge"]);
+                if (incoming.ContainsKey("distractionNudgeMinutes"))
+                {
+                    int dm = Convert.ToInt32(incoming["distractionNudgeMinutes"]);
+                    if (dm >= 3 && dm <= 60) _config.distractionNudgeMinutes = dm;
+                }
+                if (incoming.ContainsKey("enableAmbientFx")) _config.enableAmbientFx = Convert.ToBoolean(incoming["enableAmbientFx"]);
                 if (incoming.ContainsKey("heatmapTheme"))
                 {
                     string t = Convert.ToString(incoming["heatmapTheme"]);
@@ -376,15 +475,26 @@ namespace WorklogDesktop
             string todayStr;
             bool paused = _isPaused;
 
+            string liveApp, liveTitle;
+            bool sprintActive;
+            int sprintRemainingSec = 0, sprintTotalMin = 50;
+            string sprintLabel;
+
             lock (_lock)
             {
                 todayStr = _currentDate;
                 cfg = GetConfigCopy();
                 days = _storage.LoadAllDaily(_today);
                 notes = new List<NoteItem>(_notes);
+                liveApp = _lastAppName ?? "";
+                liveTitle = _lastWindowTitle ?? "";
+                sprintActive = _sprintActive;
+                sprintTotalMin = _sprintDurationMin;
+                sprintLabel = _sprintLabel ?? "Deep Work";
+                if (_sprintActive) sprintRemainingSec = Math.Max(0, (int)Math.Ceiling((_sprintEndUtc - DateTime.UtcNow).TotalSeconds));
             }
 
-            StreakSummary streaks = StorageService.ComputeStreaks(days, cfg.dailyGoalHours, todayStr);
+            StreakSummary streaks = StorageService.ComputeStreaks(days, cfg.dailyGoalHours, todayStr, cfg.workdaysOnlyStreak);
             int goalSec = (int)Math.Round(cfg.dailyGoalHours * 3600.0);
 
             var serializedDays = new List<Dictionary<string, object>>();
@@ -393,10 +503,11 @@ namespace WorklogDesktop
                 var apps = new List<Dictionary<string, object>>();
                 foreach (AppStats a in d.apps.Values)
                 {
+                    if (cfg.ignoredApps != null && cfg.ignoredApps.Contains(a.processName)) continue;
                     apps.Add(new Dictionary<string, object>
                     {
                         { "appName", a.appName },
-                        { "category", string.IsNullOrEmpty(a.category) ? ResolveCategory(a.appName) : a.category },
+                        { "category", DailyReportAnalyzer.ResolveEffectiveCategory(cfg, a.appName, "") },
                         { "launchCount", a.launchCount },
                         { "focusCount", a.focusCount },
                         { "activeSeconds", a.activeSeconds },
@@ -432,9 +543,23 @@ namespace WorklogDesktop
                     { "windows", wins },
                     { "hourly", d.hourly },
                     { "timeline", d.timeline },
-                    { "report", DailyReportAnalyzer.Analyze(d, cfg) }
+                    { "report", DailyReportAnalyzer.Analyze(d, cfg, notes) }
                 });
             }
+
+            var sprintObj = new Dictionary<string, object>
+            {
+                { "active", sprintActive },
+                { "remainingSec", sprintRemainingSec },
+                { "durationMin", sprintTotalMin },
+                { "label", sprintLabel }
+            };
+            var liveNowObj = new Dictionary<string, object>
+            {
+                { "app", liveApp },
+                { "project", DailyReportAnalyzer.ExtractProjectName(liveApp, liveTitle) },
+                { "category", DailyReportAnalyzer.ResolveEffectiveCategory(cfg, liveApp, liveTitle) }
+            };
 
             var payload = new Dictionary<string, object>
             {
@@ -443,11 +568,16 @@ namespace WorklogDesktop
                 { "todayStr", todayStr },
                 { "paused", paused },
                 { "goalHours", cfg.dailyGoalHours },
+                { "workdaysOnlyStreak", cfg.workdaysOnlyStreak },
                 { "heatmapTheme", cfg.heatmapTheme },
+                { "enableAmbientFx", cfg.enableAmbientFx },
                 { "streaks", streaks },
                 { "config", cfg },
                 { "updateInfo", _updateInfo },
                 { "notesList", notes },
+                { "sprint", sprintObj },
+                { "liveNow", liveNowObj },
+                { "weeklyInsights", DailyReportAnalyzer.BuildWeeklyInsights(days, cfg, todayStr) },
                 { "days", serializedDays }
             };
             return _json.Serialize(payload);
@@ -519,38 +649,25 @@ namespace WorklogDesktop
 
         private void InstallInputHooks()
         {
-            using (Process curProcess = Process.GetCurrentProcess())
-            using (ProcessModule curModule = curProcess.MainModule)
+            try
             {
-                IntPtr hMod = NativeWin32.GetModuleHandle(curModule != null ? curModule.ModuleName : null);
-                _mouseProc = MouseHookCallback;
-                _mouseHook = NativeWin32.SetWindowsHookEx(NativeWin32.WH_MOUSE_LL, _mouseProc, hMod, 0);
-                _keyboardProc = KeyboardHookCallback;
-                _keyboardHook = NativeWin32.SetWindowsHookEx(NativeWin32.WH_KEYBOARD_LL, _keyboardProc, hMod, 0);
+                _rawMonitor = new RawInputMonitor(delegate(int l, int r, int mid, int scr, int keys)
+                {
+                    if (_isPaused) return;
+                    if (_config.trackClicks)
+                    {
+                        if (l > 0) Interlocked.Add(ref _pendingLeftClicks, l);
+                        if (r > 0) Interlocked.Add(ref _pendingRightClicks, r);
+                        if (mid > 0) Interlocked.Add(ref _pendingMiddleClicks, mid);
+                        if (scr > 0) Interlocked.Add(ref _pendingScrolls, scr);
+                    }
+                    if (_config.trackKeyCount && keys > 0)
+                    {
+                        Interlocked.Add(ref _pendingKeystrokes, keys);
+                    }
+                });
             }
-        }
-
-        private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
-        {
-            if (nCode >= 0 && !_isPaused && _config.trackClicks)
-            {
-                int msg = wParam.ToInt32();
-                if (msg == NativeWin32.WM_LBUTTONDOWN) Interlocked.Increment(ref _pendingLeftClicks);
-                else if (msg == NativeWin32.WM_RBUTTONDOWN) Interlocked.Increment(ref _pendingRightClicks);
-                else if (msg == NativeWin32.WM_MBUTTONDOWN) Interlocked.Increment(ref _pendingMiddleClicks);
-                else if (msg == NativeWin32.WM_MOUSEWHEEL || msg == NativeWin32.WM_MOUSEHWHEEL) Interlocked.Increment(ref _pendingScrolls);
-            }
-            return NativeWin32.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
-        }
-
-        private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
-        {
-            if (nCode >= 0 && !_isPaused && _config.trackKeyCount)
-            {
-                int msg = wParam.ToInt32();
-                if (msg == NativeWin32.WM_KEYDOWN || msg == NativeWin32.WM_SYSKEYDOWN) Interlocked.Increment(ref _pendingKeystrokes);
-            }
-            return NativeWin32.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+            catch { }
         }
 
         private void GetActiveWindowInfo(out string procName, out string appName, out string title, out string procKey)
@@ -691,6 +808,7 @@ namespace WorklogDesktop
             try
             {
                 if (_pollTimer != null) _pollTimer.Stop();
+                if (_rawMonitor != null) _rawMonitor.Dispose();
                 if (_mouseHook != IntPtr.Zero) NativeWin32.UnhookWindowsHookEx(_mouseHook);
                 if (_keyboardHook != IntPtr.Zero) NativeWin32.UnhookWindowsHookEx(_keyboardHook);
                 SystemEvents.SessionSwitch -= OnSessionSwitch;

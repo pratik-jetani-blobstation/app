@@ -32,7 +32,11 @@ namespace WorklogDesktop
             Icon = appIcon;
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
-            trayMenu.Items.Add("Open Worklog Dashboard", null, delegate { OpenDashboardWindow(); });
+            trayMenu.Items.Add("Open Worklog Dashboard", null, delegate { OpenDashboardWindow(""); });
+            trayMenu.Items.Add("Today's Daily Report", null, delegate { OpenDashboardWindow("report"); });
+            trayMenu.Items.Add("Quick Note (Google Notes)", null, delegate { OpenDashboardWindow("notebook"); });
+            trayMenu.Items.Add("Start 50m Focus Sprint", null, delegate { _engine.StartSprint(50, ""); _tray.ShowBalloonTip(3000, "50m Focus Sprint Started", "Stay locked in! Notification in 50 minutes.", ToolTipIcon.Info); });
+            trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("Pause / Resume Tracking", null, delegate { OnTogglePause(); });
             trayMenu.Items.Add("Check for Updates", null, delegate { OnCheckUpdates(); });
             trayMenu.Items.Add("Export CSV", null, delegate { OnExportCsv(); });
@@ -46,7 +50,7 @@ namespace WorklogDesktop
                 ContextMenuStrip = trayMenu,
                 Visible = true
             };
-            _tray.DoubleClick += delegate { OpenDashboardWindow(); };
+            _tray.DoubleClick += delegate { OpenDashboardWindow(""); };
 
             _engine.NotificationRequested += delegate(string title, string body)
             {
@@ -72,7 +76,7 @@ namespace WorklogDesktop
                 Shown += delegate
                 {
                     Hide();
-                    OpenDashboardWindow();
+                    OpenDashboardWindow("");
                 };
             }
             else
@@ -89,7 +93,7 @@ namespace WorklogDesktop
                 {
                     if (_openSignal.WaitOne(1000) && !_exiting)
                     {
-                        BeginInvoke(new MethodInvoker(OpenDashboardWindow));
+                        BeginInvoke(new MethodInvoker(delegate { OpenDashboardWindow(""); }));
                     }
                 }
                 catch
@@ -99,11 +103,11 @@ namespace WorklogDesktop
             }
         }
 
-        private void OpenDashboardWindow()
+        private void OpenDashboardWindow(string tabName)
         {
             try
             {
-                string url = _server.BaseUrl;
+                string url = string.IsNullOrEmpty(tabName) ? _server.BaseUrl : (_server.BaseUrl + "?tab=" + tabName);
                 string[] edgePaths = new[]
                 {
                     @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
