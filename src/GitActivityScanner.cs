@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -13,13 +14,16 @@ namespace WorklogDesktop
         {
             var result = new Dictionary<string, object>();
             var reposOut = new List<Dictionary<string, object>>();
-            var commitsOut = new List<Dictionary<string, object>>();
-            int totalCommits = 0, totalPushed = 0, totalDirty = 0;
+            var commitsTodayOut = new List<Dictionary<string, object>>();
+            var recentCommitsOut = new List<Dictionary<string, object>>();
+            int totalCommitsToday = 0, totalPushedToday = 0, totalDirty = 0;
 
             try
             {
                 List<string> gitDirs = DiscoverGitRepos(cfg);
                 string todayPrefix = DateTime.Now.ToString("yyyy-MM-dd");
+                string since14d = DateTime.Now.AddDays(-14).ToString("yyyy-MM-dd 00:00:00");
+                string ghUser = (cfg != null && !string.IsNullOrWhiteSpace(cfg.githubUsername)) ? cfg.githubUsername.Trim() : "";
 
                 foreach (string root in gitDirs)
                 {
@@ -27,38 +31,85 @@ namespace WorklogDesktop
                     if (string.IsNullOrEmpty(branch)) branch = "main";
                     string remoteUrl = RunGit(root, "remote get-url origin");
                     string repoLabel = FormatRepoName(root, remoteUrl);
+                    string localAuthor = RunGit(root, "config user.name");
 
-                    string logRaw = RunGit(root, "log --since=\"" + todayPrefix + " 00:00:00\" --pretty=format:\"%h|%s|%aI\"");
-                    int repoCommits = 0;
+                    // Identify unpushed commit hashes so each commit reflects true push status
+                    var unpushedHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    string aheadHashes = RunGit(root, "log @{u}..HEAD --pretty=format:%h");
+                    if (string.IsNullOrEmpty(aheadHashes)) aheadHashes = RunGit(root, "log origin/" + branch + "..HEAD --pretty=format:%h");
+                    if (!string.IsNullOrWhiteSpace(aheadHashes))
+                    {
+                        foreach (string ah in aheadHashes.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                            unpushedHashes.Add(ah.Trim());
+                    }
+
+                    int repoCommitsToday = 0, repoPushedToday = 0, repoCommits14d = 0;
+                    string lastCommitAt = "";
+                    string lastCommitMsg = "";
+
+                    string logRaw = RunGit(root, "log --since=\"" + since14d + "\" --pretty=format:\"%h|%s|%aI|%an\"");
                     if (!string.IsNullOrWhiteSpace(logRaw))
                     {
                         string[] lines = logRaw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                         foreach (string line in lines)
                         {
-                            string[] parts = line.Split(new[] { '|' }, 3);
+                            string[] parts = line.Split(new[] { '|' }, 4);
                             if (parts.Length < 3) continue;
-                            repoCommits++;
-                            totalCommits++;
+                            string hash = parts[0].Trim();
+                            string msg = parts[1].Trim();
                             string iso = parts[2].Trim();
-                            string hhmm = iso.Length >= 16 && iso[10] == 'T' ? iso.Substring(11, 5) : "--:--";
-                            commitsOut.Add(new Dictionary<string, object>
+                            string author = parts.Length >= 4 ? parts[3].Trim() : localAuthor;
+
+                            // Filter cleanly to the user's own commits when repo has collaborators
+                            if (!IsMyAuthor(author, localAuthor, ghUser)) continue;
+
+                            DateTime dtLocal;
+                            if (!DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out dtLocal))
+                                dtLocal = DateTime.Now;
+                            else
+                                dtLocal = dtLocal.ToLocalTime();
+
+                            string dateStr = dtLocal.ToString("yyyy-MM-dd");
+                            string hhmm = dtLocal.ToString("HH:mm");
+                            string tsLocal = dtLocal.ToString("yyyy-MM-dd HH:mm");
+                            bool isPushed = !unpushedHashes.Contains(hash);
+
+                            repoCommits14d++;
+                            if (string.IsNullOrEmpty(lastCommitAt)) { lastCommitAt = tsLocal; lastCommitMsg = msg; }
+
+                            var item = new Dictionary<string, object>
                             {
                                 { "repo", repoLabel },
                                 { "branch", branch },
-                                { "hash", parts[0].Trim() },
-                                { "message", parts[1].Trim() },
+                                { "hash", hash },
+                                { "message", msg },
+                                { "date", dateStr },
                                 { "time", hhmm },
-                                { "iso", iso }
-                            });
+                                { "timestamp", tsLocal },
+                                { "iso", dtLocal.ToString("yyyy-MM-ddTHH:mm:ss") },
+                                { "pushed", isPushed },
+                                { "author", author },
+                                { "source", "local" }
+                            };
+                            recentCommitsOut.Add(item);
+
+                            if (string.Equals(dateStr, todayPrefix, StringComparison.Ordinal))
+                            {
+                                repoCommitsToday++;
+                                totalCommitsToday++;
+                                if (isPushed) { repoPushedToday++; totalPushedToday++; }
+                                commitsTodayOut.Add(item);
+                            }
                         }
                     }
 
-                    int unpushed = 0;
-                    string ahead = RunGit(root, "rev-list --count @{u}..HEAD");
-                    if (string.IsNullOrEmpty(ahead)) ahead = RunGit(root, "rev-list --count origin/" + branch + "..HEAD");
-                    int.TryParse(ahead, out unpushed);
-                    int pushedToday = Math.Max(0, repoCommits - Math.Max(0, unpushed));
-                    totalPushed += pushedToday;
+                    int unpushedCount = unpushedHashes.Count;
+                    if (unpushedCount == 0)
+                    {
+                        string ahead = RunGit(root, "rev-list --count @{u}..HEAD");
+                        if (string.IsNullOrEmpty(ahead)) ahead = RunGit(root, "rev-list --count origin/" + branch + "..HEAD");
+                        int.TryParse(ahead, out unpushedCount);
+                    }
 
                     int dirty = 0;
                     string stRaw = RunGit(root, "status --porcelain");
@@ -66,17 +117,44 @@ namespace WorklogDesktop
                         dirty = stRaw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
                     totalDirty += dirty;
 
-                    if (repoCommits > 0 || dirty > 0 || reposOut.Count < 6)
+                    // Include only repos where the user actively worked/committed/edited recently (past 30d or active now)
+                    bool activeLast30d = repoCommits14d > 0 || dirty > 0 || unpushedCount > 0;
+                    if (!activeLast30d)
                     {
+                        string recentAny = RunGit(root, "log -n 1 --since=\"30 days ago\" --pretty=format:%aI");
+                        if (!string.IsNullOrWhiteSpace(recentAny)) activeLast30d = true;
+                    }
+
+                    if (activeLast30d)
+                    {
+                        if (string.IsNullOrEmpty(lastCommitAt))
+                        {
+                            string lRaw = RunGit(root, "log -n 1 --pretty=format:\"%s|%aI\"");
+                            if (!string.IsNullOrWhiteSpace(lRaw))
+                            {
+                                string[] lp = lRaw.Split(new[] { '|' }, 2);
+                                if (lp.Length == 2)
+                                {
+                                    DateTime ldt;
+                                    lastCommitMsg = lp[0].Trim();
+                                    if (DateTime.TryParse(lp[1].Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out ldt))
+                                        lastCommitAt = ldt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                                }
+                            }
+                        }
                         reposOut.Add(new Dictionary<string, object>
                         {
                             { "name", repoLabel },
                             { "path", root },
                             { "branch", branch },
-                            { "commitsToday", repoCommits },
-                            { "pushedToday", pushedToday },
-                            { "unpushed", Math.Max(0, unpushed) },
-                            { "dirtyFiles", dirty }
+                            { "remoteUrl", remoteUrl },
+                            { "commitsToday", repoCommitsToday },
+                            { "pushedToday", repoPushedToday },
+                            { "commits14d", repoCommits14d },
+                            { "unpushed", Math.Max(0, unpushedCount) },
+                            { "dirtyFiles", dirty },
+                            { "lastCommitAt", lastCommitAt },
+                            { "lastCommitMsg", lastCommitMsg }
                         });
                     }
                 }
@@ -86,21 +164,40 @@ namespace WorklogDesktop
             reposOut.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 int cmp = ((int)b["commitsToday"]).CompareTo((int)a["commitsToday"]);
-                return cmp != 0 ? cmp : ((int)b["dirtyFiles"]).CompareTo((int)a["dirtyFiles"]);
+                if (cmp != 0) return cmp;
+                cmp = ((int)b["dirtyFiles"]).CompareTo((int)a["dirtyFiles"]);
+                if (cmp != 0) return cmp;
+                return string.Compare((string)b["lastCommitAt"], (string)a["lastCommitAt"], StringComparison.Ordinal);
             });
-            commitsOut.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            commitsTodayOut.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 return string.Compare((string)b["iso"], (string)a["iso"], StringComparison.Ordinal);
             });
-            if (commitsOut.Count > 25) commitsOut = commitsOut.GetRange(0, 25);
+            recentCommitsOut.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                return string.Compare((string)b["iso"], (string)a["iso"], StringComparison.Ordinal);
+            });
+            if (commitsTodayOut.Count > 30) commitsTodayOut = commitsTodayOut.GetRange(0, 30);
+            if (recentCommitsOut.Count > 60) recentCommitsOut = recentCommitsOut.GetRange(0, 60);
 
             result["repos"] = reposOut;
-            result["commits"] = commitsOut;
-            result["totalCommitsToday"] = totalCommits;
-            result["totalPushedToday"] = totalPushed;
+            result["commits"] = commitsTodayOut;
+            result["recentCommits"] = recentCommitsOut;
+            result["totalCommitsToday"] = totalCommitsToday;
+            result["totalPushedToday"] = totalPushedToday;
             result["totalDirtyFiles"] = totalDirty;
             result["scannedAt"] = DateTime.Now.ToString("HH:mm");
             return result;
+        }
+
+        private static bool IsMyAuthor(string author, string localAuthor, string ghUser)
+        {
+            if (string.IsNullOrEmpty(author)) return true;
+            if (!string.IsNullOrEmpty(localAuthor) && string.Equals(author, localAuthor, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!string.IsNullOrEmpty(ghUser) && author.IndexOf(ghUser, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (!string.IsNullOrEmpty(ghUser) && ghUser.IndexOf("pratik", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                author.IndexOf("pratik", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return string.IsNullOrEmpty(localAuthor);
         }
 
         private static List<string> DiscoverGitRepos(AppConfig cfg)
@@ -121,6 +218,7 @@ namespace WorklogDesktop
             {
                 @"d:\worklog",
                 @"d:\projects",
+                @"d:\work",
                 @"d:\",
                 @"c:\work",
                 Path.Combine(userHome, "source\\repos"),
@@ -137,14 +235,29 @@ namespace WorklogDesktop
                 {
                     foreach (string sub in Directory.GetDirectories(b))
                     {
-                        if (candidates.Count >= 12) break;
+                        if (candidates.Count >= 24) break;
                         string name = Path.GetFileName(sub);
-                        if (name.StartsWith(".") || name == "node_modules" || name == "Windows" || name == "$RECYCLE.BIN") continue;
+                        if (string.IsNullOrEmpty(name) || name.StartsWith(".") || name == "node_modules" || name == "Windows" || name == "$RECYCLE.BIN") continue;
                         AddIfGit(sub, seen, candidates);
+                        // Depth 2 scan so future sub-folder clones (e.g. d:\projects\client\app) auto-discover
+                        if (b.Length > 3)
+                        {
+                            try
+                            {
+                                foreach (string sub2 in Directory.GetDirectories(sub))
+                                {
+                                    if (candidates.Count >= 24) break;
+                                    string n2 = Path.GetFileName(sub2);
+                                    if (!string.IsNullOrEmpty(n2) && !n2.StartsWith(".") && n2 != "node_modules")
+                                        AddIfGit(sub2, seen, candidates);
+                                }
+                            }
+                            catch { }
+                        }
                     }
                 }
                 catch { }
-                if (candidates.Count >= 12) break;
+                if (candidates.Count >= 24) break;
             }
             return candidates;
         }
@@ -185,7 +298,7 @@ namespace WorklogDesktop
                 {
                     if (p == null) return "";
                     string output = p.StandardOutput.ReadToEnd();
-                    if (!p.WaitForExit(1400)) { try { p.Kill(); } catch { } return ""; }
+                    if (!p.WaitForExit(1500)) { try { p.Kill(); } catch { } return ""; }
                     return p.ExitCode == 0 ? (output ?? "").Trim() : "";
                 }
             }

@@ -321,6 +321,24 @@
     }
     .repo-card:hover { border-color: var(--border-strong); }
     .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .gh-feed-list { display: flex; flex-direction: column; gap: 8px; }
+    .gh-feed-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 12px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border);
+      min-width: 0;
+    }
+    .gh-feed-row.is-today { border-color: rgba(139, 92, 246, 0.35); background: rgba(139, 92, 246, 0.06); }
+    .gh-ts {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; white-space: nowrap;
+      padding: 3px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text-dim); flex-shrink: 0;
+    }
+    .gh-feed-row.is-today .gh-ts { color: var(--ok); border-color: rgba(52, 211, 153, 0.3); background: var(--ok-soft); }
+    .gh-repo-pill {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: #d8b4fe;
+      border: 1px solid rgba(139, 92, 246, 0.28); white-space: nowrap;
+    }
 
     /* Report Stat Strip */
     .rep-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -426,7 +444,7 @@
           <div id="sbAvatarInit" class="user-av">PJ</div>
           <div class="sb-foot-text">
             <div class="sb-foot-name" id="sbUser">pratik-jetani-blobstation</div>
-            <div class="sb-foot-ver"><span class="mono" id="sbVer">v3.0.0</span> · <span id="sbGhMode">Public</span></div>
+            <div class="sb-foot-ver"><span class="mono" id="sbVer">v3.1.0</span> · <span id="sbGhMode">Public</span></div>
           </div>
         </div>
       </div>
@@ -594,7 +612,7 @@
                   <img id="ghProfileAv" class="user-av" style="width:42px;height:42px;min-width:42px;display:none;" alt="" />
                   <div>
                     <h2 class="card-title" id="ghHeadTitle">GitHub Studio — pratik-jetani-blobstation <span class="badge" id="ghModeBadge">Public Mode</span></h2>
-                    <div class="card-sub" id="ghHeadSub">Syncs public, private, assigned/collaborator &amp; organization repos</div>
+                    <div class="card-sub" id="ghHeadSub">Focused on your timestamped commits, pull requests &amp; active working repositories</div>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -605,41 +623,51 @@
               <div class="grid-4" style="margin-bottom:0;" id="ghStatsRow"></div>
             </div>
 
+            <!-- PRIMARY HIGHLIGHT 1: MY COMMITS WITH TIMESTAMPS & REPO -->
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h2 class="card-title">GitHub Contributions &amp; Repo-to-Time Correlation</h2>
-                  <div class="card-sub" id="ghCalSub">Connect a GitHub PAT in Settings to include private/org commits in the full 365-day graph</div>
+                  <h2 class="card-title">My Commits Timeline <span class="badge ok" id="ghCommitCountBadge">0</span></h2>
+                  <div class="card-sub">Every commit authored by you across active local clones &amp; GitHub (last 14 days, local time)</div>
                 </div>
-                <span class="badge ok" id="ghStreakBadge">0d GH streak</span>
+                <input type="text" id="ghCommitSearch" placeholder="Filter commits or repo..." style="width:220px;" oninput="renderGitHubTab()" />
               </div>
-              <div class="gh-heat" id="ghHeatGrid"></div>
+              <div class="gh-feed-list" id="ghCommitsList"></div>
             </div>
 
+            <!-- PRIMARY HIGHLIGHT 2: MY PULL REQUESTS WITH TIMESTAMPS & REPO -->
             <div class="card">
               <div class="card-head">
-                <h2 class="card-title">Accessible Repositories <span class="badge" id="ghRepoCountBadge">0</span></h2>
-                <input type="text" id="ghSearchInput" placeholder="Search repo, org, or branch..." style="width:240px;" oninput="renderGitHubTab()" />
+                <div>
+                  <h2 class="card-title">My Pull Requests <span class="badge violet" id="ghPrCountBadge">0</span></h2>
+                  <div class="card-sub">Authored &amp; assigned pull requests with exact updated/merged timestamps</div>
+                </div>
+              </div>
+              <div class="gh-feed-list" id="ghPrList"></div>
+            </div>
+
+            <!-- ACTIVE WORKING REPOSITORIES ONLY (NO UNTOUCHED ORG CLUTTER) -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Active Working Repositories <span class="badge" id="ghRepoCountBadge">0</span></h2>
+                  <div class="card-sub">Only repos you actively work, clone, edit, or push to (auto-detects future clones too)</div>
+                </div>
+                <input type="text" id="ghSearchInput" placeholder="Search active repo..." style="width:210px;" oninput="renderGitHubTab()" />
               </div>
               <div class="pill-bar" id="ghFilterPills"></div>
               <div class="repo-grid" id="ghRepoGrid"></div>
             </div>
 
-            <div class="grid-2">
-              <div class="card">
-                <div class="card-head">
-                  <h2 class="card-title">Pull Requests Radar</h2>
-                  <span class="card-sub">Open, authored &amp; involved PRs</span>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">GitHub Contributions Calendar</h2>
+                  <div class="card-sub" id="ghCalSub">Connect a read-only GitHub PAT in Settings for full 365-day GraphQL calendar</div>
                 </div>
-                <div id="ghPrList"></div>
+                <span class="badge ok" id="ghStreakBadge">0d GH streak</span>
               </div>
-              <div class="card">
-                <div class="card-head">
-                  <h2 class="card-title">GitHub Actions &amp; CI Runs</h2>
-                  <span class="card-sub">Recent workflow builds across top repos</span>
-                </div>
-                <div id="ghActionsList"></div>
-              </div>
+              <div class="gh-heat" id="ghHeatGrid"></div>
             </div>
           </div>
 
@@ -788,7 +816,7 @@
             <div class="card">
               <div class="card-head">
                 <div>
-                  <h2 class="card-title">Software Updates <span class="badge mono" id="verTag">v3.0.0</span></h2>
+                  <h2 class="card-title">Software Updates <span class="badge mono" id="verTag">v3.1.0</span></h2>
                   <div class="card-sub" id="updStatus">Automatic asset parser active</div>
                 </div>
                 <div style="display:flex;gap:8px;">
@@ -1215,51 +1243,175 @@
       const gh = DATA.githubActivity || {};
       const prof = gh.profile || {};
       const stats = gh.stats || {};
-      const repos = gh.repos || [];
+      const ghRepos = gh.repos || [];
+      const ghCommits = gh.myCommits || [];
+      const localCommits = (DATA.gitActivity && DATA.gitActivity.recentCommits) || [];
       const prs = gh.pullRequests || [];
-      const runs = gh.actionsRuns || [];
       const cal = gh.calendar || [];
-      const orgs = gh.orgs || [];
       const localGit = (DATA.gitActivity && DATA.gitActivity.repos) || [];
+
+      // Merge Active Repos (union of GitHub active working repos + active local clones)
+      const repoMerged = {};
       const localBySlug = {};
-      localGit.forEach(lr => { if (lr.name) localBySlug[lr.name.toLowerCase()] = lr; });
+      localGit.forEach(lr => {
+        if (!lr.name) return;
+        const k = lr.name.toLowerCase();
+        localBySlug[k] = lr;
+        repoMerged[k] = {
+          name: lr.name.split('/').pop(),
+          fullName: lr.name,
+          isPrivate: false,
+          defaultBranch: lr.branch || "main",
+          pushedLocal: lr.lastCommitAt || "",
+          commits14d: lr.commits14d || 0,
+          openPrs: 0,
+          htmlUrl: lr.remoteUrl && lr.remoteUrl.startsWith("http") ? lr.remoteUrl.replace(/\.git$/i, "") : ("https://github.com/" + lr.name),
+          local: lr
+        };
+      });
+      ghRepos.forEach(gr => {
+        const k = (gr.fullName || "").toLowerCase();
+        if (!k) return;
+        const loc = localBySlug[k];
+        repoMerged[k] = Object.assign({}, gr, {
+          local: loc || null,
+          commits14d: Math.max(gr.commits14d || 0, loc ? (loc.commits14d || 0) : 0),
+          pushedLocal: (loc && loc.lastCommitAt > (gr.pushedLocal || "")) ? loc.lastCommitAt : (gr.pushedLocal || (gr.pushedAt || "").slice(0, 16).replace("T", " "))
+        });
+      });
+      const activeRepos = Object.values(repoMerged).sort((a, b) =>
+        (b.local ? b.local.dirtyFiles : 0) - (a.local ? a.local.dirtyFiles : 0) ||
+        (b.pushedLocal || "").localeCompare(a.pushedLocal || "")
+      );
+
+      // Merge & deduplicate My Commits (local active commits + GitHub pushed commits) by repo + short hash
+      const commitMap = {};
+      ghCommits.forEach(c => {
+        const key = ((c.repo || "") + ":" + (c.hash || "")).toLowerCase();
+        commitMap[key] = c;
+      });
+      localCommits.forEach(c => {
+        const key = ((c.repo || "") + ":" + (c.hash || "")).toLowerCase();
+        if (!commitMap[key]) commitMap[key] = c;
+        else if (!c.pushed) commitMap[key].pushed = false;
+      });
+      const allCommits = Object.values(commitMap).sort((a, b) => (b.iso || b.timestamp || "").localeCompare(a.iso || a.timestamp || ""));
+      const commitsToday = allCommits.filter(c => c.date === DATA.todayStr).length;
 
       // Update sidebar user chip & badge
-      document.getElementById("sbGhBadge").textContent = stats.totalRepos || repos.length || 0;
+      document.getElementById("sbGhBadge").textContent = allCommits.length || activeRepos.length || 0;
       document.getElementById("sbUser").textContent = gh.username || (DATA.config && DATA.config.githubUsername) || "pratik-jetani-blobstation";
-      document.getElementById("sbGhMode").textContent = gh.authenticated ? "Full PAT" : "Public";
+      document.getElementById("sbGhMode").textContent = gh.authenticated ? "Full Read" : "Public";
       if (prof.avatarUrl) {
         const av1 = document.getElementById("sbAvatarImg"); av1.src = prof.avatarUrl; av1.style.display = "inline-block";
         document.getElementById("sbAvatarInit").style.display = "none";
         const av2 = document.getElementById("ghProfileAv"); av2.src = prof.avatarUrl; av2.style.display = "inline-block";
       }
 
-      // Repo datalist for Notebook #repo tags
-      document.getElementById("repoTagList").innerHTML = repos.slice(0, 40).map(r => '<option value="#' + esc(r.name) + '">').join("");
+      document.getElementById("repoTagList").innerHTML = activeRepos.slice(0, 30).map(r => '<option value="#' + esc(r.name) + '">').join("");
 
       const modeBadge = document.getElementById("ghModeBadge");
       if (gh.authenticated) {
-        modeBadge.textContent = "Full Access (Public + Private + Orgs)";
+        modeBadge.textContent = "Read-Only Connected";
         modeBadge.className = "badge ok";
         document.getElementById("ghHeadTitle").childNodes[0].nodeValue = "GitHub Studio — " + (gh.username || "") + " ";
-        document.getElementById("ghHeadSub").textContent = "Synced " + (gh.syncedAt || "") + (gh.error ? " · Warning: " + gh.error : "");
-        document.getElementById("ghCalSub").textContent = (stats.totalCommitsYear || 0) + " commits & " + (stats.restrictedCommitsYear || 0) + " private contributions across the last 365 days";
+        document.getElementById("ghHeadSub").textContent = "Synced " + (gh.syncedAt || "") + (gh.error ? " · Note: " + gh.error : " · Showing commits, PRs & active repos");
+        document.getElementById("ghCalSub").textContent = (stats.totalCommitsYear || 0) + " commits & " + (stats.restrictedCommitsYear || 0) + " private contributions (last 365 days)";
       } else {
-        modeBadge.textContent = "Public Mode (Add PAT for Private & Orgs)";
+        modeBadge.textContent = "Public Mode (Add Read-Only PAT for Private)";
         modeBadge.className = "badge gold";
-        document.getElementById("ghCalSub").textContent = "Showing public activity — add your DPAPI-encrypted GitHub PAT in Settings to unlock private & organization repos";
+        document.getElementById("ghCalSub").textContent = "Showing public commits & active local clones — add a read-only PAT in Settings for private commits";
       }
 
       document.getElementById("ghStatsRow").innerHTML = [
-        { k: "Accessible Repos", v: stats.totalRepos || repos.length, s: (stats.privateRepos || 0) + " private · " + (stats.assignedOrOrgRepos || 0) + " org/assigned" },
-        { k: "Commits (Year)", v: stats.totalCommitsYear || 0, s: (stats.todayContributions || 0) + " contributions today" },
-        { k: "Open PRs", v: stats.openPrsCount || 0, s: (stats.totalPRsYear || prs.length) + " PRs synced" },
-        { k: "Code Reviews", v: stats.totalReviewsYear || 0, s: (orgs.length) + " external orgs" }
+        { k: "My Commits (14d)", v: allCommits.length, s: commitsToday + " pushed/committed today" },
+        { k: "My Pull Requests", v: stats.openPrsCount || 0, s: (stats.mergedPrsCount || 0) + " merged · " + prs.length + " recent" },
+        { k: "Active Working Repos", v: activeRepos.length, s: localGit.length + " active local clones" },
+        { k: "GitHub Streak", v: (stats.githubStreak || 0) + " days", s: (stats.todayContributions || 0) + " contributions today" }
       ].map(c => '<div class="rep-stat"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="card-sub">' + c.s + '</div></div>').join("");
+
+      // 1. Render My Commits Timeline (Timestamped + Highlighted Repo)
+      const cq = (document.getElementById("ghCommitSearch").value || "").trim().toLowerCase();
+      const filteredCommits = allCommits.filter(c =>
+        !cq || (c.repo || "").toLowerCase().includes(cq) || (c.message || "").toLowerCase().includes(cq) || (c.hash || "").toLowerCase().includes(cq)
+      );
+      document.getElementById("ghCommitCountBadge").textContent = filteredCommits.length;
+      document.getElementById("ghCommitsList").innerHTML = filteredCommits.slice(0, 30).map(c => {
+        const isToday = c.date === DATA.todayStr;
+        const tsDisplay = isToday ? ("Today " + (c.time || "")) : (c.timestamp || c.date || "");
+        const statusPill = c.pushed === false
+          ? '<span class="badge gold">Local Ahead ↑</span>'
+          : '<span class="badge ok">Pushed ✓</span>';
+        const shaHtml = c.htmlUrl
+          ? '<a class="mono" href="' + esc(c.htmlUrl) + '" target="_blank" style="color:var(--accent);text-decoration:none;">' + esc(c.hash) + '</a>'
+          : '<span class="mono" style="color:var(--accent);">' + esc(c.hash) + '</span>';
+        return '<div class="gh-feed-row' + (isToday ? ' is-today' : '') + '">' +
+          '<span class="gh-ts">' + esc(tsDisplay) + '</span>' +
+          '<span class="gh-repo-pill">' + esc(c.repo) + '</span>' +
+          '<div class="list-main">' +
+            '<div class="list-title">' + esc(c.message || "(no message)") + '</div>' +
+            '<div class="list-sub">' + shaHtml + ' · branch <span class="mono">' + esc(c.branch || "main") + '</span></div>' +
+          '</div>' +
+          statusPill +
+        '</div>';
+      }).join("") || '<div class="card-sub">No commits found in the last 14 days.</div>';
+
+      // 2. Render My Pull Requests (Timestamped + Highlighted Repo + State)
+      document.getElementById("ghPrCountBadge").textContent = prs.length;
+      document.getElementById("ghPrList").innerHTML = prs.slice(0, 20).map(p => {
+        const cls = p.state === "merged" ? "violet" : p.state === "open" ? "ok" : "";
+        const ts = (p.timeLabel || "Updated") + " " + (p.timestampLocal || (p.updatedAt || "").slice(0, 16).replace("T", " "));
+        const isToday = (p.timestampLocal || "").startsWith(DATA.todayStr);
+        return '<div class="gh-feed-row' + (isToday ? ' is-today' : '') + '">' +
+          '<span class="gh-ts">' + esc(ts) + '</span>' +
+          '<span class="gh-repo-pill">' + esc(p.repo) + '</span>' +
+          '<div class="list-main">' +
+            '<div class="list-title"><a href="' + esc(p.htmlUrl) + '" target="_blank" style="color:var(--text);text-decoration:none;">#' + p.number + ' ' + esc(p.title) + '</a></div>' +
+            '<div class="list-sub">' + (p.isMine ? 'Authored by you' : 'Involved · by ' + esc(p.author)) + (p.createdLocal ? ' · opened ' + esc(p.createdLocal) : '') + '</div>' +
+          '</div>' +
+          '<span class="badge ' + cls + '">' + esc((p.state || "").toUpperCase()) + '</span>' +
+        '</div>';
+      }).join("") || '<div class="card-sub">No recent pull requests found.</div>';
+
+      // 3. Render Active Working Repositories Only
+      const pillDefs = [
+        { id: "all", label: "All Active (" + activeRepos.length + ")" },
+        { id: "local", label: "Working Locally (" + activeRepos.filter(r => !!r.local).length + ")" },
+        { id: "commits", label: "Has Recent Commits" },
+        { id: "prs", label: "Has Open PRs" },
+        { id: "private", label: "Private" },
+        { id: "public", label: "Public" }
+      ];
+      document.getElementById("ghFilterPills").innerHTML = pillDefs.map(p =>
+        '<button class="btn sm' + (ghFilter === p.id ? ' active-pill' : '') + '" onclick="ghFilter=\'' + esc(p.id) + '\';renderGitHubTab()">' + esc(p.label) + '</button>'
+      ).join("");
+
+      const q = (document.getElementById("ghSearchInput").value || "").trim().toLowerCase();
+      const repoHours = computeRepoHoursMap();
+      const filteredRepos = activeRepos.filter(r => {
+        if (ghFilter === "local" && !r.local) return false;
+        if (ghFilter === "commits" && !(r.commits14d > 0 || r.commitsYear > 0)) return false;
+        if (ghFilter === "prs" && !(r.openPrs > 0)) return false;
+        if (ghFilter === "private" && !r.isPrivate) return false;
+        if (ghFilter === "public" && r.isPrivate) return false;
+        if (q && !(r.fullName || "").toLowerCase().includes(q) && !(r.language || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById("ghRepoCountBadge").textContent = filteredRepos.length;
+
+      document.getElementById("ghRepoGrid").innerHTML = filteredRepos.slice(0, 40).map(r => {
+        const loc = r.local;
+        const rh = repoHours[(r.name || "").toLowerCase()];
+        const visBadge = r.isPrivate ? '<span class="badge gold">Private</span>' : '<span class="badge">Public</span>';
+        const locBadge = loc ? '<span class="badge ok">Local Active</span>' : '';
+        const dirtyBadge = (loc && loc.dirtyFiles > 0) ? '<span class="badge gold">' + loc.dirtyFiles + ' edited</span>' : '';
+        const localStr = loc ? ('Branch: <span class="mono">' + esc(loc.branch) + '</span> · ' + esc(loc.path)) : ('Branch: <span class="mono">' + esc(r.defaultBranch || "main") + '</span>');
+        const timeStr = rh ? (' · <strong>' + fmtDur(rh.totalSec) + '</strong> coded') : '';
+        return '<div class="repo-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><a href="' + esc(r.htmlUrl) + '" target="_blank" style="color:var(--text);font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.fullName) + '</a><div style="display:flex;gap:4px;flex-shrink:0;">' + locBadge + dirtyBadge + visBadge + '</div></div><div class="card-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + localStr + timeStr + '</div><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);"><span>' + esc(r.language || "Git") + (r.commits14d ? ' · ' + r.commits14d + ' commits (14d)' : '') + (r.openPrs ? ' · ' + r.openPrs + ' open PRs' : '') + '</span><span class="mono">' + esc(r.pushedLocal || "") + '</span></div></div>';
+      }).join("") || '<div class="card-sub">No active working repos match that filter.</div>';
 
       document.getElementById("ghStreakBadge").textContent = (stats.githubStreak || 0) + "d GH streak";
 
-      // 365-day heatmap grouped in 7-day columns
       const weeks = [];
       for (let i = 0; i < cal.length; i += 7) weeks.push(cal.slice(i, i + 7));
       document.getElementById("ghHeatGrid").innerHTML = weeks.map(w =>
@@ -1269,53 +1421,6 @@
           return '<div class="gh-day ' + cls + '" title="' + esc(d.date) + ': ' + c + ' contributions"></div>';
         }).join("") + '</div>'
       ).join("") || '<div class="card-sub">Click Sync GitHub to fetch contributions.</div>';
-
-      // Dynamic filter pills
-      const pillDefs = [
-        { id: "all", label: "All (" + repos.length + ")" },
-        { id: "private", label: "Private" },
-        { id: "public", label: "Public" },
-        { id: "assigned", label: "Assigned / Org" },
-        { id: "local", label: "Local Cloned" }
-      ];
-      orgs.forEach(o => pillDefs.push({ id: "org:" + o, label: "Org: " + o }));
-      document.getElementById("ghFilterPills").innerHTML = pillDefs.map(p =>
-        '<button class="btn sm' + (ghFilter === p.id ? ' active-pill' : '') + '" onclick="ghFilter=\'' + esc(p.id) + '\';renderGitHubTab()">' + esc(p.label) + '</button>'
-      ).join("");
-
-      const q = (document.getElementById("ghSearchInput").value || "").trim().toLowerCase();
-      const repoHours = computeRepoHoursMap();
-      const filtered = repos.filter(r => {
-        if (ghFilter === "private" && !r.isPrivate) return false;
-        if (ghFilter === "public" && r.isPrivate) return false;
-        if (ghFilter === "assigned" && r.relation === "owner") return false;
-        if (ghFilter === "local" && !localBySlug[(r.fullName || "").toLowerCase()]) return false;
-        if (ghFilter.startsWith("org:") && (r.owner || "").toLowerCase() !== ghFilter.slice(4).toLowerCase()) return false;
-        if (q && !(r.fullName || "").toLowerCase().includes(q) && !(r.language || "").toLowerCase().includes(q)) return false;
-        return true;
-      });
-      document.getElementById("ghRepoCountBadge").textContent = filtered.length;
-
-      document.getElementById("ghRepoGrid").innerHTML = filtered.slice(0, 60).map(r => {
-        const loc = localBySlug[(r.fullName || "").toLowerCase()];
-        const rh = repoHours[(r.name || "").toLowerCase()];
-        const visBadge = r.isPrivate ? '<span class="badge gold">Private</span>' : '<span class="badge">Public</span>';
-        const relBadge = r.relation !== "owner" ? '<span class="badge cyan">' + esc(r.owner) + '</span>' : '';
-        const ciBadge = r.ciStatus === "success" ? '<span class="badge ok">CI Pass</span>' : r.ciStatus === "failure" ? '<span class="badge danger">CI Fail</span>' : '';
-        const localStr = loc ? ('Local branch: <span class="mono">' + esc(loc.branch) + '</span> · ' + loc.dirtyFiles + ' dirty') : ('Default: ' + esc(r.defaultBranch || "main"));
-        const timeStr = rh ? (' · <strong>' + fmtDur(rh.totalSec) + '</strong> coded') : '';
-        return '<div class="repo-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><a href="' + esc(r.htmlUrl) + '" target="_blank" style="color:var(--text);font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.fullName) + '</a><div style="display:flex;gap:4px;flex-shrink:0;">' + visBadge + relBadge + ciBadge + '</div></div><div class="card-sub">' + localStr + timeStr + '</div><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);"><span>' + esc(r.language || "Repo") + (r.openPrs ? ' · ' + r.openPrs + ' open PRs' : '') + '</span><span class="mono">' + (r.commitsYear ? r.commitsYear + ' commits/yr' : (r.pushedAt || "").slice(0, 10)) + '</span></div></div>';
-      }).join("") || '<div class="card-sub">No matching repositories found.</div>';
-
-      document.getElementById("ghPrList").innerHTML = prs.slice(0, 12).map(p => {
-        const cls = p.state === "merged" ? "violet" : p.state === "open" ? "ok" : "";
-        return '<div class="list-row"><div class="list-main"><div class="list-title"><a href="' + esc(p.htmlUrl) + '" target="_blank" style="color:var(--text);text-decoration:none;">#' + p.number + ' ' + esc(p.title) + '</a></div><div class="list-sub">' + esc(p.repo) + ' · by ' + esc(p.author) + '</div></div><span class="badge ' + cls + '">' + esc(p.state) + '</span></div>';
-      }).join("") || '<div class="card-sub">No active pull requests found.</div>';
-
-      document.getElementById("ghActionsList").innerHTML = runs.slice(0, 12).map(r => {
-        const cls = r.conclusion === "success" ? "ok" : r.conclusion === "failure" ? "danger" : "gold";
-        return '<div class="list-row"><div class="list-main"><div class="list-title"><a href="' + esc(r.htmlUrl) + '" target="_blank" style="color:var(--text);text-decoration:none;">' + esc(r.name) + '</a></div><div class="list-sub">' + esc(r.repo) + ' · ' + esc(r.branch) + '</div></div><span class="badge ' + cls + '">' + esc(r.conclusion || r.status) + '</span></div>';
-      }).join("") || '<div class="card-sub">Workflow runs load automatically when a GitHub PAT with workflow/repo read access is connected.</div>';
     }
 
     function renderProjectsTab() {
