@@ -5,7 +5,7 @@ namespace WorklogDesktop
 {
     public static class AppInfo
     {
-        public const string Version = "3.1.1";
+        public const string Version = "3.2.0";
         public const string RepoSlug = "pratik-jetani-blobstation/app";
     }
 
@@ -36,6 +36,7 @@ namespace WorklogDesktop
         public string githubUsername { get; set; }
         public bool quietBackgroundMode { get; set; }
         public string uiThemeMode { get; set; }
+        public bool hideAnimeAccents { get; set; }
         public bool sidebarCollapsed { get; set; }
         public int dailyDistractionLimitMinutes { get; set; }
         public int preferredPort { get; set; }
@@ -64,7 +65,8 @@ namespace WorklogDesktop
             heatmapTheme = "anime-gear5";
             githubUsername = "pratik-jetani-blobstation";
             quietBackgroundMode = true;
-            uiThemeMode = "obsidian-pro";
+            uiThemeMode = "anime-studio";
+            hideAnimeAccents = false;
             sidebarCollapsed = false;
             dailyDistractionLimitMinutes = 35;
             preferredPort = 48210;

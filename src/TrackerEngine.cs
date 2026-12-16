@@ -131,11 +131,6 @@ namespace WorklogDesktop
                 if (_sprintActive && DateTime.UtcNow >= _sprintEndUtc)
                 {
                     _sprintActive = false;
-                    string sLabel = _sprintLabel;
-                    int sMin = _sprintDurationMin;
-                    AddMilestone("Focus Sprint Done (" + sMin + "m: " + sLabel + ")", nowIso);
-                    if (NotificationRequested != null)
-                        NotificationRequested("Focus Sprint Complete (" + sMin + "m)", "Great work on " + sLabel + "! Take a short 5–10m breather.");
                 }
 
                 if (nowIdle)
@@ -491,6 +486,7 @@ namespace WorklogDesktop
                     string tm = Convert.ToString(incoming["uiThemeMode"]);
                     if (!string.IsNullOrWhiteSpace(tm)) _config.uiThemeMode = tm.Trim();
                 }
+                if (incoming.ContainsKey("hideAnimeAccents")) _config.hideAnimeAccents = Convert.ToBoolean(incoming["hideAnimeAccents"]);
                 if (incoming.ContainsKey("dailyDistractionLimitMinutes"))
                 {
                     int dl = Convert.ToInt32(incoming["dailyDistractionLimitMinutes"]);
@@ -694,7 +690,7 @@ namespace WorklogDesktop
                     { "windows", wins },
                     { "hourly", d.hourly },
                     { "timeline", d.timeline },
-                    { "report", DailyReportAnalyzer.Analyze(d, cfg, notes, string.Equals(d.date, todayStr, StringComparison.Ordinal) ? gitSnap : null) }
+                    { "report", DailyReportAnalyzer.Analyze(d, cfg, notes, string.Equals(d.date, todayStr, StringComparison.Ordinal) ? gitSnap : null, string.Equals(d.date, todayStr, StringComparison.Ordinal) ? ghSnap : null) }
                 });
             }
 
