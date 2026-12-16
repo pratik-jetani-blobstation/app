@@ -40,6 +40,17 @@ namespace WorklogDesktop
             string configPath = Path.Combine(dataDir, "settings.json");
 
             StorageService storage = new StorageService(dataDir, configPath);
+
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs ex)
+            {
+                storage.AppendLog("UI ThreadException: " + (ex.Exception != null ? ex.Exception.ToString() : "unknown"));
+            };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs ex)
+            {
+                storage.AppendLog("AppDomain UnhandledException (terminating=" + ex.IsTerminating + "): " + Convert.ToString(ex.ExceptionObject));
+            };
+
             AppConfig cfg = storage.LoadConfig();
             if (customPort > 0) cfg.preferredPort = customPort;
 

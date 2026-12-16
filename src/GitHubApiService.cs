@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Web.Script.Serialization;
@@ -8,8 +9,8 @@ using System.Web.Script.Serialization;
 namespace WorklogDesktop
 {
     /// <summary>
-    /// Syncs GitHub profile, owned/collaborator/assigned/org repositories (public + private),
-    /// 365-day GraphQL contributions, pull requests, and workflow runs for the configured user.
+    /// 100% Read-Only GitHub Studio sync focused on user commits with timestamps,
+    /// authored/assigned PRs with timestamps, and active working repositories only.
     /// </summary>
     public static class GitHubApiService
     {
@@ -47,10 +48,9 @@ namespace WorklogDesktop
             }
 
             if (!result.ContainsKey("repos")) result["repos"] = new List<Dictionary<string, object>>();
+            if (!result.ContainsKey("myCommits")) result["myCommits"] = new List<Dictionary<string, object>>();
             if (!result.ContainsKey("pullRequests")) result["pullRequests"] = new List<Dictionary<string, object>>();
-            if (!result.ContainsKey("actionsRuns")) result["actionsRuns"] = new List<Dictionary<string, object>>();
             if (!result.ContainsKey("calendar")) result["calendar"] = new List<Dictionary<string, object>>();
-            if (!result.ContainsKey("orgs")) result["orgs"] = new List<string>();
             if (!result.ContainsKey("stats")) result["stats"] = new Dictionary<string, object>();
             return result;
         }
@@ -62,12 +62,10 @@ namespace WorklogDesktop
             result["username"] = login;
             result["profile"] = BuildProfile(userObj, login);
 
-            // Paginate all accessible repos: owned, collaborator/assigned, and any organization member
-            var repoMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
-            var orgSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var allRepoMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
             for (int page = 1; page <= 3; page++)
             {
-                string url = "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&per_page=100&page=" + page;
+                string url = "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100&page=" + page;
                 IEnumerable list = HttpGetJson(url, token, js) as IEnumerable;
                 if (list == null) break;
                 int count = 0;
@@ -76,17 +74,19 @@ namespace WorklogDesktop
                     Dictionary<string, object> r = item as Dictionary<string, object>;
                     if (r == null) continue;
                     count++;
-                    var clean = NormalizeRepo(r, login, orgSet);
+                    var clean = NormalizeRepo(r, login);
                     string full = Str(clean, "fullName", "");
-                    if (!string.IsNullOrEmpty(full)) repoMap[full] = clean;
+                    if (!string.IsNullOrEmpty(full)) allRepoMap[full] = clean;
                 }
                 if (count < 100) break;
             }
 
-            // GraphQL contribution calendar + any external/assigned repo contributions
+            // GraphQL 365-day contribution calendar + ONLY repos the user personally contributed to
             var calendarList = new List<Dictionary<string, object>>();
             int totalCommits = 0, totalPRs = 0, totalReviews = 0, totalIssues = 0, restrictedCount = 0;
             int todayContributions = 0;
+            var contributedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             try
             {
                 string fromIso = DateTime.UtcNow.AddDays(-364).ToString("yyyy-MM-ddTHH:mm:ssZ");
@@ -132,36 +132,77 @@ namespace WorklogDesktop
                         }
                     }
 
-                    MergeContributedRepos(col, "commitContributionsByRepository", "commitsYear", login, orgSet, repoMap);
-                    MergeContributedRepos(col, "pullRequestContributionsByRepository", "prsYear", login, orgSet, repoMap);
+                    MergeContributedRepos(col, "commitContributionsByRepository", "commitsYear", login, allRepoMap, contributedSlugs);
+                    MergeContributedRepos(col, "pullRequestContributionsByRepository", "prsYear", login, allRepoMap, contributedSlugs);
                 }
             }
             catch { }
 
-            // Fetch PRs involving user (authored, assigned, review-requested, public + private)
-            var prList = FetchPullRequests("is:pr+involves:" + Uri.EscapeDataString(login) + "+archived:false", token, js);
-
-            // Mark open PR count on repos
+            // User PRs (authored or involving user) with exact local timestamps
+            var prList = FetchPullRequests("is:pr+involves:" + Uri.EscapeDataString(login) + "+archived:false", login, token, js);
             foreach (var pr in prList)
             {
-                if (Str(pr, "state", "") == "open")
-                {
-                    string rn = Str(pr, "repo", "");
-                    if (repoMap.ContainsKey(rn)) repoMap[rn]["openPrs"] = IntVal(repoMap[rn], "openPrs") + 1;
-                }
+                string rn = Str(pr, "repo", "");
+                if (string.IsNullOrEmpty(rn)) continue;
+                contributedSlugs.Add(rn);
+                if (allRepoMap.ContainsKey(rn) && Str(pr, "state", "") == "open")
+                    allRepoMap[rn]["openPrs"] = IntVal(allRepoMap[rn], "openPrs") + 1;
             }
 
-            // Sort repos by pushedAt desc
-            var reposSorted = new List<Dictionary<string, object>>(repoMap.Values);
-            reposSorted.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            // Pick active candidate repos (contributed or recently pushed) and fetch user's timestamped commits (last 14d)
+            var candidatesForCommits = new List<Dictionary<string, object>>();
+            DateTime cutoff60 = DateTime.UtcNow.AddDays(-60);
+            foreach (var r in allRepoMap.Values)
+            {
+                string full = Str(r, "fullName", "");
+                bool mineRecent = Str(r, "relation", "") == "owner" && ParseUtc(Str(r, "pushedAt", "")) >= cutoff60;
+                if (contributedSlugs.Contains(full) || mineRecent) candidatesForCommits.Add(r);
+            }
+            candidatesForCommits.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 return string.Compare(Str(b, "pushedAt", ""), Str(a, "pushedAt", ""), StringComparison.Ordinal);
             });
 
-            // Fetch latest workflow runs across top 6 recently pushed repos
-            var actionsRuns = FetchActionsRuns(reposSorted, token, js);
+            var myCommits = new List<Dictionary<string, object>>();
+            DateTime since14 = DateTime.UtcNow.AddDays(-14);
+            string since14Iso = since14.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            int checkedRepos = 0;
+            foreach (var r in candidatesForCommits)
+            {
+                if (checkedRepos >= 14) break;
+                if (ParseUtc(Str(r, "pushedAt", "")) < since14 && IntVal(r, "commitsYear") <= 0) continue;
+                string full = Str(r, "fullName", "");
+                string defBranch = Str(r, "defaultBranch", "main");
+                checkedRepos++;
+                int found = FetchRepoAuthorCommits(full, defBranch, login, since14Iso, token, js, myCommits);
+                r["commits14d"] = found;
+                if (found > 0) contributedSlugs.Add(full);
+            }
 
-            FinalizeCollections(reposSorted, prList, actionsRuns, calendarList, orgSet, login,
+            // Strictly keep ONLY active working repos (never dump untouched org repos)
+            var activeRepos = new List<Dictionary<string, object>>();
+            foreach (var r in allRepoMap.Values)
+            {
+                string full = Str(r, "fullName", "");
+                bool isWorking = IntVal(r, "commitsYear") > 0 ||
+                                 IntVal(r, "commits14d") > 0 ||
+                                 IntVal(r, "prsYear") > 0 ||
+                                 contributedSlugs.Contains(full);
+                if (isWorking) activeRepos.Add(r);
+            }
+            activeRepos.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                int cmp = IntVal(b, "commits14d").CompareTo(IntVal(a, "commits14d"));
+                if (cmp != 0) return cmp;
+                return string.Compare(Str(b, "pushedAt", ""), Str(a, "pushedAt", ""), StringComparison.Ordinal);
+            });
+            myCommits.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                return string.Compare(Str(b, "iso", ""), Str(a, "iso", ""), StringComparison.Ordinal);
+            });
+            if (myCommits.Count > 60) myCommits = myCommits.GetRange(0, 60);
+
+            FinalizeCollections(activeRepos, myCommits, prList, calendarList,
                 totalCommits, totalPRs, totalReviews, totalIssues, restrictedCount, todayContributions, result);
         }
 
@@ -172,25 +213,27 @@ namespace WorklogDesktop
             result["username"] = login;
             result["profile"] = BuildProfile(userObj, login);
 
-            var repoMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
-            var orgSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var allRepoMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+            var activeSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            IEnumerable list = HttpGetJson("https://api.github.com/users/" + Uri.EscapeDataString(login) + "/repos?type=all&sort=updated&per_page=100", "", js) as IEnumerable;
+            IEnumerable list = HttpGetJson("https://api.github.com/users/" + Uri.EscapeDataString(login) + "/repos?type=all&sort=pushed&per_page=100", "", js) as IEnumerable;
             if (list != null)
             {
                 foreach (object item in list)
                 {
                     Dictionary<string, object> r = item as Dictionary<string, object>;
                     if (r == null) continue;
-                    var clean = NormalizeRepo(r, login, orgSet);
+                    var clean = NormalizeRepo(r, login);
                     string full = Str(clean, "fullName", "");
-                    if (!string.IsNullOrEmpty(full)) repoMap[full] = clean;
+                    if (!string.IsNullOrEmpty(full)) allRepoMap[full] = clean;
                 }
             }
 
-            // Recent public events -> synthesize recent day activity + surface external repos contributed to
+            var myCommits = new List<Dictionary<string, object>>();
+            var seenShas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var dayCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             int totalCommits = 0;
+
             IEnumerable events = HttpGetJson("https://api.github.com/users/" + Uri.EscapeDataString(login) + "/events/public?per_page=60", "", js) as IEnumerable;
             if (events != null)
             {
@@ -199,47 +242,74 @@ namespace WorklogDesktop
                     Dictionary<string, object> ev = evObj as Dictionary<string, object>;
                     if (ev == null) continue;
                     string created = Str(ev, "created_at", "");
-                    string datePart = created.Length >= 10 ? created.Substring(0, 10) : "";
+                    DateTime dtLocal = ToLocalDt(created);
+                    string datePart = dtLocal.ToString("yyyy-MM-dd");
                     string evType = Str(ev, "type", "");
                     Dictionary<string, object> repoRef = ev.ContainsKey("repo") ? ev["repo"] as Dictionary<string, object> : null;
                     string rFull = Str(repoRef, "name", "");
+                    if (!string.IsNullOrEmpty(rFull)) activeSlugs.Add(rFull);
 
                     int delta = 1;
                     if (evType == "PushEvent")
                     {
                         Dictionary<string, object> pl = ev.ContainsKey("payload") ? ev["payload"] as Dictionary<string, object> : null;
+                        string refStr = pl != null ? Str(pl, "ref", "main") : "main";
+                        if (refStr.StartsWith("refs/heads/")) refStr = refStr.Substring(11);
+                        IEnumerable evCommits = pl != null && pl.ContainsKey("commits") ? pl["commits"] as IEnumerable : null;
+                        int addedHere = 0;
+                        if (evCommits != null)
+                        {
+                            foreach (object cObj in evCommits)
+                            {
+                                Dictionary<string, object> c = cObj as Dictionary<string, object>;
+                                if (c == null) continue;
+                                string fullSha = Str(c, "sha", "");
+                                string shortSha = fullSha.Length >= 7 ? fullSha.Substring(0, 7) : fullSha;
+                                string msg = FirstLine(Str(c, "message", ""));
+                                if (!string.IsNullOrEmpty(shortSha) && seenShas.Add(rFull + ":" + shortSha))
+                                {
+                                    myCommits.Add(new Dictionary<string, object>
+                                    {
+                                        { "repo", rFull },
+                                        { "branch", refStr },
+                                        { "hash", shortSha },
+                                        { "message", msg },
+                                        { "date", datePart },
+                                        { "time", dtLocal.ToString("HH:mm") },
+                                        { "timestamp", dtLocal.ToString("yyyy-MM-dd HH:mm") },
+                                        { "iso", dtLocal.ToString("yyyy-MM-ddTHH:mm:ss") },
+                                        { "pushed", true },
+                                        { "htmlUrl", "https://github.com/" + rFull + "/commit/" + fullSha },
+                                        { "source", "github" }
+                                    });
+                                    addedHere++;
+                                }
+                            }
+                        }
                         int sz = pl != null ? IntVal(pl, "size") : 1;
-                        delta = Math.Max(1, sz);
+                        delta = Math.Max(addedHere, Math.Max(1, sz));
                         totalCommits += delta;
                     }
-                    if (!string.IsNullOrEmpty(datePart))
-                    {
-                        dayCounts[datePart] = (dayCounts.ContainsKey(datePart) ? dayCounts[datePart] : 0) + delta;
-                    }
-                    if (!string.IsNullOrEmpty(rFull) && !repoMap.ContainsKey(rFull))
-                    {
-                        string[] parts = rFull.Split('/');
-                        string owner = parts.Length > 0 ? parts[0] : login;
-                        if (!string.Equals(owner, login, StringComparison.OrdinalIgnoreCase)) orgSet.Add(owner);
-                        repoMap[rFull] = new Dictionary<string, object>
-                        {
-                            { "name", parts.Length > 1 ? parts[1] : rFull },
-                            { "fullName", rFull },
-                            { "owner", owner },
-                            { "isPrivate", false },
-                            { "relation", "external" },
-                            { "language", "" },
-                            { "stars", 0 },
-                            { "openIssues", 0 },
-                            { "openPrs", 0 },
-                            { "defaultBranch", "main" },
-                            { "pushedAt", created },
-                            { "htmlUrl", "https://github.com/" + rFull },
-                            { "commitsYear", delta },
-                            { "prsYear", 0 },
-                            { "ciStatus", "" }
-                        };
-                    }
+                    dayCounts[datePart] = (dayCounts.ContainsKey(datePart) ? dayCounts[datePart] : 0) + delta;
+                }
+            }
+
+            // Also fetch commits directly on top 5 active public repos (in case events API omitted older commits inside 14d)
+            string since14Iso = DateTime.UtcNow.AddDays(-14).ToString("yyyy-MM-ddTHH:mm:ssZ");
+            int checkedPub = 0;
+            foreach (var r in allRepoMap.Values)
+            {
+                if (checkedPub >= 5) break;
+                string full = Str(r, "fullName", "");
+                if (!activeSlugs.Contains(full) && ParseUtc(Str(r, "pushedAt", "")) < DateTime.UtcNow.AddDays(-14)) continue;
+                checkedPub++;
+                var tmp = new List<Dictionary<string, object>>();
+                int f = FetchRepoAuthorCommits(full, Str(r, "defaultBranch", "main"), login, since14Iso, "", js, tmp);
+                r["commits14d"] = f;
+                if (f > 0) activeSlugs.Add(full);
+                foreach (var c in tmp)
+                {
+                    if (seenShas.Add(Str(c, "repo", "") + ":" + Str(c, "hash", ""))) myCommits.Add(c);
                 }
             }
 
@@ -255,27 +325,86 @@ namespace WorklogDesktop
                 calList.Add(new Dictionary<string, object> { { "date", ds }, { "count", c } });
             }
 
-            var prList = FetchPullRequests("is:pr+involves:" + Uri.EscapeDataString(login) + "+is:public", "", js);
-            var reposSorted = new List<Dictionary<string, object>>(repoMap.Values);
-            reposSorted.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            var prList = FetchPullRequests("is:pr+involves:" + Uri.EscapeDataString(login) + "+is:public", login, "", js);
+            foreach (var pr in prList)
+            {
+                string rn = Str(pr, "repo", "");
+                if (!string.IsNullOrEmpty(rn)) activeSlugs.Add(rn);
+            }
+
+            var activeRepos = new List<Dictionary<string, object>>();
+            foreach (var r in allRepoMap.Values)
+            {
+                string full = Str(r, "fullName", "");
+                if (activeSlugs.Contains(full) || ParseUtc(Str(r, "pushedAt", "")) >= DateTime.UtcNow.AddDays(-30))
+                    activeRepos.Add(r);
+            }
+            activeRepos.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 return string.Compare(Str(b, "pushedAt", ""), Str(a, "pushedAt", ""), StringComparison.Ordinal);
             });
+            myCommits.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                return string.Compare(Str(b, "iso", ""), Str(a, "iso", ""), StringComparison.Ordinal);
+            });
+            if (myCommits.Count > 60) myCommits = myCommits.GetRange(0, 60);
 
-            FinalizeCollections(reposSorted, prList, new List<Dictionary<string, object>>(), calList, orgSet, login,
-                totalCommits, prList.Count, 0, 0, 0, todayCnt, result);
+            FinalizeCollections(activeRepos, myCommits, prList, calList,
+                Math.Max(totalCommits, myCommits.Count), prList.Count, 0, 0, 0, todayCnt, result);
         }
 
-        private static Dictionary<string, object> NormalizeRepo(Dictionary<string, object> r, string myLogin, HashSet<string> orgSet)
+        private static int FetchRepoAuthorCommits(
+            string fullName, string branch, string author, string sinceUtcIso, string token, JavaScriptSerializer js,
+            List<Dictionary<string, object>> dest)
+        {
+            int added = 0;
+            try
+            {
+                string url = string.Format("https://api.github.com/repos/{0}/commits?author={1}&since={2}&per_page=20",
+                    fullName, Uri.EscapeDataString(author), Uri.EscapeDataString(sinceUtcIso));
+                IEnumerable items = HttpGetJson(url, token, js) as IEnumerable;
+                if (items == null) return 0;
+                foreach (object obj in items)
+                {
+                    Dictionary<string, object> c = obj as Dictionary<string, object>;
+                    if (c == null) continue;
+                    string fullSha = Str(c, "sha", "");
+                    string shortSha = fullSha.Length >= 7 ? fullSha.Substring(0, 7) : fullSha;
+                    Dictionary<string, object> commitObj = c.ContainsKey("commit") ? c["commit"] as Dictionary<string, object> : null;
+                    Dictionary<string, object> authorObj = commitObj != null && commitObj.ContainsKey("author") ? commitObj["author"] as Dictionary<string, object> : null;
+                    string msg = FirstLine(Str(commitObj, "message", ""));
+                    string rawDate = Str(authorObj, "date", "");
+                    DateTime dtLocal = ToLocalDt(rawDate);
+                    dest.Add(new Dictionary<string, object>
+                    {
+                        { "repo", fullName },
+                        { "branch", branch },
+                        { "hash", shortSha },
+                        { "message", msg },
+                        { "date", dtLocal.ToString("yyyy-MM-dd") },
+                        { "time", dtLocal.ToString("HH:mm") },
+                        { "timestamp", dtLocal.ToString("yyyy-MM-dd HH:mm") },
+                        { "iso", dtLocal.ToString("yyyy-MM-ddTHH:mm:ss") },
+                        { "pushed", true },
+                        { "htmlUrl", Str(c, "html_url", "https://github.com/" + fullName + "/commit/" + fullSha) },
+                        { "source", "github" }
+                    });
+                    added++;
+                }
+            }
+            catch { }
+            return added;
+        }
+
+        private static Dictionary<string, object> NormalizeRepo(Dictionary<string, object> r, string myLogin)
         {
             Dictionary<string, object> ownerObj = r.ContainsKey("owner") ? r["owner"] as Dictionary<string, object> : null;
             string owner = Str(ownerObj, "login", myLogin);
             string ownerType = Str(ownerObj, "type", "User");
             bool isOrg = string.Equals(ownerType, "Organization", StringComparison.OrdinalIgnoreCase);
-            if (!string.Equals(owner, myLogin, StringComparison.OrdinalIgnoreCase)) orgSet.Add(owner);
-
             bool isMine = string.Equals(owner, myLogin, StringComparison.OrdinalIgnoreCase);
             string rel = isMine ? "owner" : (isOrg ? "org" : "assigned");
+            string pushedIso = Str(r, "pushed_at", Str(r, "updated_at", ""));
 
             return new Dictionary<string, object>
             {
@@ -283,25 +412,22 @@ namespace WorklogDesktop
                 { "fullName", Str(r, "full_name", "") },
                 { "owner", owner },
                 { "isPrivate", BoolVal(r, "private") },
-                { "isFork", BoolVal(r, "fork") },
                 { "relation", rel },
-                { "description", Str(r, "description", "") },
                 { "language", Str(r, "language", "") },
-                { "stars", IntVal(r, "stargazers_count") },
-                { "openIssues", IntVal(r, "open_issues_count") },
                 { "openPrs", 0 },
                 { "defaultBranch", Str(r, "default_branch", "main") },
-                { "pushedAt", Str(r, "pushed_at", Str(r, "updated_at", "")) },
+                { "pushedAt", pushedIso },
+                { "pushedLocal", string.IsNullOrEmpty(pushedIso) ? "" : ToLocalDt(pushedIso).ToString("yyyy-MM-dd HH:mm") },
                 { "htmlUrl", Str(r, "html_url", "") },
                 { "commitsYear", 0 },
-                { "prsYear", 0 },
-                { "ciStatus", "" }
+                { "commits14d", 0 },
+                { "prsYear", 0 }
             };
         }
 
         private static void MergeContributedRepos(
             Dictionary<string, object> col, string field, string metricKey,
-            string myLogin, HashSet<string> orgSet, Dictionary<string, Dictionary<string, object>> repoMap)
+            string myLogin, Dictionary<string, Dictionary<string, object>> repoMap, HashSet<string> contributedSlugs)
         {
             IEnumerable items = col.ContainsKey(field) ? col[field] as IEnumerable : null;
             if (items == null) return;
@@ -315,6 +441,7 @@ namespace WorklogDesktop
                 string full = Str(repo, "nameWithOwner", "");
                 int count = IntVal(contrib, "totalCount");
                 if (string.IsNullOrEmpty(full) || count <= 0) continue;
+                contributedSlugs.Add(full);
 
                 Dictionary<string, object> existing;
                 if (!repoMap.TryGetValue(full, out existing))
@@ -322,7 +449,6 @@ namespace WorklogDesktop
                     Dictionary<string, object> own = repo.ContainsKey("owner") ? repo["owner"] as Dictionary<string, object> : null;
                     Dictionary<string, object> pl = repo.ContainsKey("primaryLanguage") ? repo["primaryLanguage"] as Dictionary<string, object> : null;
                     string owner = Str(own, "login", full.Split('/')[0]);
-                    if (!string.Equals(owner, myLogin, StringComparison.OrdinalIgnoreCase)) orgSet.Add(owner);
                     string[] parts = full.Split('/');
                     existing = new Dictionary<string, object>
                     {
@@ -330,19 +456,16 @@ namespace WorklogDesktop
                         { "fullName", full },
                         { "owner", owner },
                         { "isPrivate", BoolVal(repo, "isPrivate") },
-                        { "isFork", false },
                         { "relation", string.Equals(owner, myLogin, StringComparison.OrdinalIgnoreCase) ? "owner" : "assigned" },
-                        { "description", "" },
                         { "language", Str(pl, "name", "") },
-                        { "stars", 0 },
-                        { "openIssues", 0 },
                         { "openPrs", 0 },
                         { "defaultBranch", "main" },
                         { "pushedAt", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ") },
+                        { "pushedLocal", DateTime.Now.ToString("yyyy-MM-dd HH:mm") },
                         { "htmlUrl", Str(repo, "url", "https://github.com/" + full) },
                         { "commitsYear", 0 },
-                        { "prsYear", 0 },
-                        { "ciStatus", "" }
+                        { "commits14d", 0 },
+                        { "prsYear", 0 }
                     };
                     repoMap[full] = existing;
                 }
@@ -350,12 +473,12 @@ namespace WorklogDesktop
             }
         }
 
-        private static List<Dictionary<string, object>> FetchPullRequests(string searchQ, string token, JavaScriptSerializer js)
+        private static List<Dictionary<string, object>> FetchPullRequests(string searchQ, string login, string token, JavaScriptSerializer js)
         {
             var prList = new List<Dictionary<string, object>>();
             try
             {
-                string url = "https://api.github.com/search/issues?q=" + searchQ + "&sort=updated&order=desc&per_page=25";
+                string url = "https://api.github.com/search/issues?q=" + searchQ + "&sort=updated&order=desc&per_page=30";
                 Dictionary<string, object> root = HttpGetJson(url, token, js) as Dictionary<string, object>;
                 IEnumerable items = root != null && root.ContainsKey("items") ? root["items"] as IEnumerable : null;
                 if (items == null) return prList;
@@ -368,9 +491,14 @@ namespace WorklogDesktop
                     int idx = repoUrl.IndexOf("/repos/", StringComparison.OrdinalIgnoreCase);
                     if (idx >= 0) repoSlug = repoUrl.Substring(idx + 7);
                     Dictionary<string, object> prMeta = it.ContainsKey("pull_request") ? it["pull_request"] as Dictionary<string, object> : null;
-                    bool merged = prMeta != null && prMeta.ContainsKey("merged_at") && prMeta["merged_at"] != null;
+                    string mergedAt = prMeta != null && prMeta.ContainsKey("merged_at") && prMeta["merged_at"] != null ? Convert.ToString(prMeta["merged_at"]) : "";
+                    bool merged = !string.IsNullOrEmpty(mergedAt);
                     string state = merged ? "merged" : Str(it, "state", "open");
                     Dictionary<string, object> usr = it.ContainsKey("user") ? it["user"] as Dictionary<string, object> : null;
+                    string author = Str(usr, "login", "");
+                    string createdAt = Str(it, "created_at", "");
+                    string updatedAt = Str(it, "updated_at", "");
+                    string primaryTs = merged ? mergedAt : updatedAt;
                     prList.Add(new Dictionary<string, object>
                     {
                         { "number", IntVal(it, "number") },
@@ -378,8 +506,12 @@ namespace WorklogDesktop
                         { "repo", repoSlug },
                         { "state", state },
                         { "draft", BoolVal(it, "draft") },
-                        { "author", Str(usr, "login", "") },
-                        { "updatedAt", Str(it, "updated_at", "") },
+                        { "author", author },
+                        { "isMine", string.Equals(author, login, StringComparison.OrdinalIgnoreCase) },
+                        { "createdLocal", string.IsNullOrEmpty(createdAt) ? "" : ToLocalDt(createdAt).ToString("yyyy-MM-dd HH:mm") },
+                        { "timestampLocal", string.IsNullOrEmpty(primaryTs) ? "" : ToLocalDt(primaryTs).ToString("yyyy-MM-dd HH:mm") },
+                        { "timeLabel", merged ? "Merged" : (state == "open" ? "Updated" : "Closed") },
+                        { "updatedAt", updatedAt },
                         { "htmlUrl", Str(it, "html_url", "") }
                     });
                 }
@@ -388,66 +520,14 @@ namespace WorklogDesktop
             return prList;
         }
 
-        private static List<Dictionary<string, object>> FetchActionsRuns(List<Dictionary<string, object>> reposSorted, string token, JavaScriptSerializer js)
-        {
-            var runs = new List<Dictionary<string, object>>();
-            int checkedCount = 0;
-            foreach (var repo in reposSorted)
-            {
-                if (checkedCount >= 6) break;
-                string full = Str(repo, "fullName", "");
-                if (string.IsNullOrEmpty(full)) continue;
-                checkedCount++;
-                try
-                {
-                    Dictionary<string, object> root = HttpGetJson("https://api.github.com/repos/" + full + "/actions/runs?per_page=2", token, js) as Dictionary<string, object>;
-                    IEnumerable wfRuns = root != null && root.ContainsKey("workflow_runs") ? root["workflow_runs"] as IEnumerable : null;
-                    if (wfRuns == null) continue;
-                    string firstConclusion = "";
-                    foreach (object rObj in wfRuns)
-                    {
-                        Dictionary<string, object> r = rObj as Dictionary<string, object>;
-                        if (r == null) continue;
-                        string status = Str(r, "status", "");
-                        string conc = Str(r, "conclusion", "");
-                        string eff = string.IsNullOrEmpty(conc) ? status : conc;
-                        if (string.IsNullOrEmpty(firstConclusion)) firstConclusion = eff;
-                        runs.Add(new Dictionary<string, object>
-                        {
-                            { "repo", full },
-                            { "name", Str(r, "name", "Workflow") },
-                            { "branch", Str(r, "head_branch", "") },
-                            { "status", status },
-                            { "conclusion", eff },
-                            { "updatedAt", Str(r, "updated_at", "") },
-                            { "htmlUrl", Str(r, "html_url", "") }
-                        });
-                    }
-                    if (!string.IsNullOrEmpty(firstConclusion)) repo["ciStatus"] = firstConclusion;
-                }
-                catch { }
-            }
-            return runs;
-        }
-
         private static void FinalizeCollections(
-            List<Dictionary<string, object>> repos,
+            List<Dictionary<string, object>> activeRepos,
+            List<Dictionary<string, object>> myCommits,
             List<Dictionary<string, object>> prs,
-            List<Dictionary<string, object>> runs,
             List<Dictionary<string, object>> calendar,
-            HashSet<string> orgSet,
-            string login,
             int totalCommits, int totalPRs, int totalReviews, int totalIssues, int restrictedCount, int todayContributions,
             Dictionary<string, object> result)
         {
-            int privateCount = 0, publicCount = 0, assignedCount = 0;
-            foreach (var r in repos)
-            {
-                if (BoolVal(r, "isPrivate")) privateCount++; else publicCount++;
-                if (Str(r, "relation", "owner") != "owner") assignedCount++;
-            }
-
-            // Compute GitHub streak from calendar (trailing consecutive days > 0, allowing today 0 if yesterday > 0)
             int ghStreak = 0;
             for (int i = calendar.Count - 1; i >= 0; i--)
             {
@@ -457,20 +537,14 @@ namespace WorklogDesktop
                 else break;
             }
 
-            var orgs = new List<string>(orgSet);
-            orgs.Sort(StringComparer.OrdinalIgnoreCase);
-
-            result["repos"] = repos;
+            result["repos"] = activeRepos;
+            result["myCommits"] = myCommits;
             result["pullRequests"] = prs;
-            result["actionsRuns"] = runs;
             result["calendar"] = calendar;
-            result["orgs"] = orgs;
             result["stats"] = new Dictionary<string, object>
             {
-                { "totalRepos", repos.Count },
-                { "publicRepos", publicCount },
-                { "privateRepos", privateCount },
-                { "assignedOrOrgRepos", assignedCount },
+                { "totalRepos", activeRepos.Count },
+                { "commits14d", myCommits.Count },
                 { "totalCommitsYear", totalCommits },
                 { "restrictedCommitsYear", restrictedCount },
                 { "totalPRsYear", totalPRs },
@@ -478,7 +552,8 @@ namespace WorklogDesktop
                 { "totalIssuesYear", totalIssues },
                 { "todayContributions", todayContributions },
                 { "githubStreak", ghStreak },
-                { "openPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "open"; }).Count }
+                { "openPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "open"; }).Count },
+                { "mergedPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "merged"; }).Count }
             };
         }
 
@@ -490,8 +565,7 @@ namespace WorklogDesktop
                 { "name", Str(u, "name", fallbackLogin) },
                 { "avatarUrl", Str(u, "avatar_url", "") },
                 { "bio", Str(u, "bio", "") },
-                { "htmlUrl", Str(u, "html_url", "https://github.com/" + fallbackLogin) },
-                { "followers", IntVal(u, "followers") }
+                { "htmlUrl", Str(u, "html_url", "https://github.com/" + fallbackLogin) }
             };
         }
 
@@ -520,6 +594,29 @@ namespace WorklogDesktop
                 string raw = wc.UploadString("https://api.github.com/graphql", "POST", js.Serialize(body));
                 return js.Deserialize<Dictionary<string, object>>(raw);
             }
+        }
+
+        private static DateTime ParseUtc(string iso)
+        {
+            DateTime dt;
+            if (DateTime.TryParse(iso ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out dt))
+                return dt.ToUniversalTime();
+            return DateTime.MinValue;
+        }
+
+        private static DateTime ToLocalDt(string iso)
+        {
+            DateTime dt;
+            if (DateTime.TryParse(iso ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out dt))
+                return dt.ToLocalTime();
+            return DateTime.Now;
+        }
+
+        private static string FirstLine(string msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return "";
+            int idx = msg.IndexOfAny(new[] { '\r', '\n' });
+            return idx >= 0 ? msg.Substring(0, idx).Trim() : msg.Trim();
         }
 
         private static string Str(Dictionary<string, object> d, string key, string defVal)

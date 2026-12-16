@@ -48,24 +48,21 @@ namespace WorklogDesktop
             {
                 // #0b0b10 in COLORREF BGR = 0x00100B0B
                 NativeWin32.ApplyDarkTitleBar(Handle, 0x00100B0B);
+                NativeWin32.StopTaskbarFlash(Handle);
             };
 
-            Resize += delegate
-            {
-                // Keep quiet background apps completely out of the taskbar when minimized
-                if (WindowState == FormWindowState.Minimized)
-                {
-                    ShowInTaskbar = false;
-                    Hide();
-                }
-            };
+            Shown += delegate { NativeWin32.StopTaskbarFlash(Handle); };
+            Activated += delegate { NativeWin32.StopTaskbarFlash(Handle); };
 
+            // NOTE: Never toggle ShowInTaskbar at runtime — doing so calls RecreateHandle(),
+            // destroying the WebView2 parent HWND and triggering Windows taskbar flashes.
+            // User Close (X) cleanly hides via Hide(); Minimize (_) stays normally minimized.
             FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
                 if (e.CloseReason == CloseReason.UserClosing)
                 {
                     e.Cancel = true;
-                    ShowInTaskbar = false;
+                    NativeWin32.StopTaskbarFlash(Handle);
                     Hide();
                 }
             };
@@ -99,10 +96,18 @@ namespace WorklogDesktop
                             _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
                             _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
                             _webView.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = true;
-                            _webView.CoreWebView2.DocumentTitleChanged += delegate
+                            _webView.CoreWebView2.ProcessFailed += delegate(object sender, CoreWebView2ProcessFailedEventArgs args)
                             {
-                                if (!IsDisposed && !string.IsNullOrEmpty(_webView.CoreWebView2.DocumentTitle))
-                                    Text = _webView.CoreWebView2.DocumentTitle;
+                                if (IsDisposed) return;
+                                try
+                                {
+                                    BeginInvoke(new MethodInvoker(delegate
+                                    {
+                                        if (!IsDisposed && _webView != null && _webView.CoreWebView2 != null)
+                                            _webView.CoreWebView2.Reload();
+                                    }));
+                                }
+                                catch { }
                             };
                             _initialized = true;
                             NavigateToTab(_pendingTab);
@@ -130,11 +135,10 @@ namespace WorklogDesktop
         public void ShowTab(string tabName)
         {
             _pendingTab = tabName ?? "";
-            ShowInTaskbar = true;
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            Activate();
-            BringToFront();
+            NativeWin32.StopTaskbarFlash(Handle);
+            NativeWin32.SetForegroundWindow(Handle);
             if (_initialized) NavigateToTab(_pendingTab);
         }
 
