@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -58,11 +59,12 @@ namespace WorklogDesktop
                     info.releaseUrl = root.ContainsKey("html_url") ? Convert.ToString(root["html_url"]) : "";
                     info.updateAvailable = CompareVersions(info.latestVersion, AppInfo.Version) > 0;
 
-                    if (root.ContainsKey("assets") && root["assets"] is object[])
+                    IEnumerable assetsEnum = root.ContainsKey("assets") ? root["assets"] as IEnumerable : null;
+                    if (assetsEnum != null && !(assetsEnum is string))
                     {
                         string setupUrl = "";
                         string exeUrl = "";
-                        foreach (object item in (object[])root["assets"])
+                        foreach (object item in assetsEnum)
                         {
                             Dictionary<string, object> asset = item as Dictionary<string, object>;
                             if (asset == null) continue;

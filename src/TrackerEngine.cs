@@ -469,7 +469,7 @@ namespace WorklogDesktop
             {
                 _updateNotified = true;
                 if (NotificationRequested != null)
-                    NotificationRequested("Update Available: v" + info.latestVersion, "Open Worklog Settings or click the banner to install.");
+                    NotificationRequested("Update Available: v" + info.latestVersion, "Open Upskill Settings or click the banner to install.");
             }
             return info;
         }

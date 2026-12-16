@@ -1,7 +1,7 @@
 #define MyAppName "Upskill"
-#define MyAppVersion "2.1.0"
+#define MyAppVersion "2.1.1"
 #define MyAppPublisher "pratik-blob"
-#define MyAppURL "https://github.com/pratik-blob/app"
+#define MyAppURL "https://github.com/pratik-jetani-blobstation/app"
 #define MyAppExeName "WorklogDesktop.exe"
 
 [Setup]
