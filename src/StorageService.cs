@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -57,7 +58,11 @@ namespace WorklogDesktop
                     if (parsed.dailyGoalHours <= 0) parsed.dailyGoalHours = 8.0;
                     if (parsed.distractionNudgeMinutes <= 0) parsed.distractionNudgeMinutes = 10;
                     if (string.IsNullOrEmpty(parsed.heatmapTheme)) parsed.heatmapTheme = "anime-gear5";
+                    if (string.IsNullOrEmpty(parsed.githubUsername)) parsed.githubUsername = "pratik-jetani-blobstation";
+                    if (string.IsNullOrEmpty(parsed.uiThemeMode)) parsed.uiThemeMode = "obsidian-pro";
+                    if (parsed.dailyDistractionLimitMinutes <= 0) parsed.dailyDistractionLimitMinutes = 35;
                     if (parsed.preferredPort <= 0) parsed.preferredPort = 48210;
+                    if (parsed.projectRules == null) parsed.projectRules = defaults.projectRules;
                     if (parsed.ignoredApps == null) parsed.ignoredApps = defaults.ignoredApps;
                     else
                     {
@@ -120,6 +125,67 @@ namespace WorklogDesktop
 
         public string GetDailyPath(string dateStr) { return Path.Combine(_dataDir, "daily", dateStr + ".json"); }
         public string GetRawPath(string dateStr) { return Path.Combine(_dataDir, "raw", dateStr + ".jsonl"); }
+
+        public void SaveGitHubToken(string rawToken)
+        {
+            string path = Path.Combine(_dataDir, "gh_token.dpapi");
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawToken))
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    return;
+                }
+                byte[] plain = Encoding.UTF8.GetBytes(rawToken.Trim());
+                byte[] enc = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
+                File.WriteAllBytes(path, enc);
+            }
+            catch { }
+        }
+
+        public string LoadGitHubToken()
+        {
+            string path = Path.Combine(_dataDir, "gh_token.dpapi");
+            try
+            {
+                if (!File.Exists(path)) return "";
+                byte[] enc = File.ReadAllBytes(path);
+                byte[] plain = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
+                return Encoding.UTF8.GetString(plain).Trim();
+            }
+            catch { return ""; }
+        }
+
+        public string GetGitHubTokenHint()
+        {
+            string tok = LoadGitHubToken();
+            if (string.IsNullOrEmpty(tok)) return "";
+            if (tok.Length <= 8) return "Configured";
+            return tok.Substring(0, 4) + "••••" + tok.Substring(tok.Length - 4);
+        }
+
+        public Dictionary<string, object> LoadGitHubCache()
+        {
+            string path = Path.Combine(_dataDir, "github-cache.json");
+            if (!File.Exists(path)) return null;
+            try
+            {
+                string raw = File.ReadAllText(path, Encoding.UTF8).TrimStart('\uFEFF');
+                return _json.Deserialize<Dictionary<string, object>>(raw);
+            }
+            catch { return null; }
+        }
+
+        public void SaveGitHubCache(Dictionary<string, object> data)
+        {
+            if (data == null) return;
+            try
+            {
+                string path = Path.Combine(_dataDir, "github-cache.json");
+                File.WriteAllText(path, _json.Serialize(data), Utf8NoBom);
+            }
+            catch { }
+        }
 
         public void AppendRawEvent(string dateStr, string eventType, string app, string proc, string title, string tsIso)
         {

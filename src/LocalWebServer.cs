@@ -194,8 +194,10 @@ namespace WorklogDesktop
             {
                 var d = ParseBody(body);
                 bool? arch = d.ContainsKey("archived") ? (bool?)GetBool(d, "archived", false) : null;
+                bool? pin = d.ContainsKey("pinned") ? (bool?)GetBool(d, "pinned", false) : null;
                 string content = d.ContainsKey("content") ? GetStr(d, "content", "") : null;
-                NoteItem item = _engine.SaveNoteItem(GetStr(d, "id", ""), content, GetStr(d, "color", ""), arch);
+                string tag = d.ContainsKey("tag") ? GetStr(d, "tag", "") : null;
+                NoteItem item = _engine.SaveNoteItem(GetStr(d, "id", ""), content, GetStr(d, "color", ""), arch, tag, pin);
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(item));
                 return;
             }
@@ -229,6 +231,30 @@ namespace WorklogDesktop
             if (method == "POST" && path == "/api/git/refresh")
             {
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.RefreshGitSnapshot()));
+                return;
+            }
+            if (method == "POST" && path == "/api/github/sync")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.RefreshGitHubSnapshot()));
+                return;
+            }
+            if (method == "POST" && path == "/api/github/token")
+            {
+                var d = ParseBody(body);
+                string tok = d.ContainsKey("token") ? GetStr(d, "token", "") : "";
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.SaveGitHubToken(tok)));
+                return;
+            }
+            if (method == "POST" && path == "/api/offline/log")
+            {
+                var d = ParseBody(body);
+                _engine.LogOfflineEntry(
+                    GetStr(d, "activity", "Offline Work"),
+                    GetStr(d, "category", "Offline Work"),
+                    GetStr(d, "project", ""),
+                    GetInt(d, "minutes", 30),
+                    GetStr(d, "startHHMM", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
                 return;
             }
             if (method == "POST" && path == "/api/update/check")

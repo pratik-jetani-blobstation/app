@@ -27,23 +27,37 @@ namespace WorklogDesktop
 
             Text = "Upskill";
             Icon = appIcon;
-            Size = new Size(1340, 860);
-            MinimumSize = new Size(920, 620);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Rectangle wa = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : new Rectangle(0, 0, 1366, 768);
+            int initW = Math.Min(1380, Math.Max(940, (int)(wa.Width * 0.90)));
+            int initH = Math.Min(880, Math.Max(620, (int)(wa.Height * 0.88)));
+            Size = new Size(initW, initH);
+            MinimumSize = new Size(Math.Min(920, wa.Width), Math.Min(600, wa.Height));
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(9, 9, 14);
+            BackColor = Color.FromArgb(11, 11, 16);
             ForeColor = Color.FromArgb(244, 244, 248);
 
             _webView = new WebView2
             {
                 Dock = DockStyle.Fill,
-                DefaultBackgroundColor = Color.FromArgb(9, 9, 14)
+                DefaultBackgroundColor = Color.FromArgb(11, 11, 16)
             };
             Controls.Add(_webView);
 
             HandleCreated += delegate
             {
-                // #09090e in COLORREF BGR = 0x000E0909
-                NativeWin32.ApplyDarkTitleBar(Handle, 0x000E0909);
+                // #0b0b10 in COLORREF BGR = 0x00100B0B
+                NativeWin32.ApplyDarkTitleBar(Handle, 0x00100B0B);
+            };
+
+            Resize += delegate
+            {
+                // Keep quiet background apps completely out of the taskbar when minimized
+                if (WindowState == FormWindowState.Minimized)
+                {
+                    ShowInTaskbar = false;
+                    Hide();
+                }
             };
 
             FormClosing += delegate(object sender, FormClosingEventArgs e)
@@ -51,6 +65,7 @@ namespace WorklogDesktop
                 if (e.CloseReason == CloseReason.UserClosing)
                 {
                     e.Cancel = true;
+                    ShowInTaskbar = false;
                     Hide();
                 }
             };
@@ -115,6 +130,7 @@ namespace WorklogDesktop
         public void ShowTab(string tabName)
         {
             _pendingTab = tabName ?? "";
+            ShowInTaskbar = true;
             if (!Visible) Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
@@ -125,6 +141,13 @@ namespace WorklogDesktop
         private void NavigateToTab(string tabName)
         {
             if (_webView == null || _webView.CoreWebView2 == null) return;
+            string current = _webView.CoreWebView2.Source ?? "";
+            if (!string.IsNullOrEmpty(current) && current.StartsWith(_baseUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                string safeTab = (tabName ?? "").Replace("'", "");
+                _webView.CoreWebView2.ExecuteScriptAsync("if (window.onExternalTabSwitch) { window.onExternalTabSwitch('" + safeTab + "'); }");
+                return;
+            }
             string url = string.IsNullOrEmpty(tabName) ? _baseUrl : (_baseUrl + "?tab=" + tabName);
             _webView.CoreWebView2.Navigate(url);
         }

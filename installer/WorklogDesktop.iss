@@ -1,5 +1,5 @@
 #define MyAppName "Upskill"
-#define MyAppVersion "2.1.1"
+#define MyAppVersion "3.0.0"
 #define MyAppPublisher "pratik-blob"
 #define MyAppURL "https://github.com/pratik-jetani-blobstation/app"
 #define MyAppExeName "WorklogDesktop.exe"
@@ -40,4 +40,5 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--minimized"; Tasks: startup
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--minimized"; Flags: nowait skipifnotsilent

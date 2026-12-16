@@ -18,9 +18,10 @@ $libDir = Join-Path $root "lib"
 $outExe = Join-Path $buildDir "WorklogDesktop.exe"
 $dashHtml = Join-Path $srcDir "dashboard.html"
 $icoPath = Join-Path $srcDir "app.ico"
+$manifestPath = Join-Path $srcDir "app.manifest"
 $csFiles = Get-ChildItem $srcDir -Filter "*.cs" | ForEach-Object { $_.FullName }
 
-& $csc /nologo /target:winexe /optimize+ /win32icon:"$icoPath" /out:$outExe `
+& $csc /nologo /target:winexe /optimize+ /win32icon:"$icoPath" /win32manifest:"$manifestPath" /out:$outExe `
     /resource:"$dashHtml,WorklogDesktop.dashboard.html" `
     /resource:"$srcDir\char-luffy.jpg,WorklogDesktop.char-luffy.jpg" `
     /resource:"$srcDir\char-hinata.jpg,WorklogDesktop.char-hinata.jpg" `
@@ -32,6 +33,7 @@ $csFiles = Get-ChildItem $srcDir -Filter "*.cs" | ForEach-Object { $_.FullName }
     /reference:System.dll `
     /reference:System.Core.dll `
     /reference:System.Drawing.dll `
+    /reference:System.Security.dll `
     /reference:System.Windows.Forms.dll `
     /reference:System.Web.Extensions.dll `
     /reference:"$libDir\Microsoft.Web.WebView2.Core.dll" `
