@@ -172,6 +172,11 @@ namespace WorklogDesktop
 
         public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg, List<NoteItem> notes, Dictionary<string, object> gitActivity)
         {
+            return Analyze(d, cfg, notes, gitActivity, null);
+        }
+
+        public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg, List<NoteItem> notes, Dictionary<string, object> gitActivity, Dictionary<string, object> ghActivity)
+        {
             var result = new Dictionary<string, object>();
             if (d == null) return result;
 
@@ -434,7 +439,7 @@ namespace WorklogDesktop
             }
 
             var improvements = BuildImprovementSteps(d, officeActive, officeProductive, officeWaste, officeLongIdle, officeSwitches, preOfficeActive, postOfficeActive, topWaster, topWasterSec);
-            string eodSummary = BuildEodSummary(d, focusScore, officeProductive, projectList, notes, gitActivity);
+            string eodSummary = BuildEodSummary(d, focusScore, officeProductive, totalOfficeWasted, topWaster, topWasterSec, officeLongIdle, officeSwitches, categoryList, projectList, improvements, gitActivity, ghActivity);
 
             int upskillSec = 0;
             foreach (KeyValuePair<string, int> kv in catTotals)
@@ -444,6 +449,8 @@ namespace WorklogDesktop
             int upskillPct = d.activeSeconds > 0 ? (int)Math.Round(Math.Min(100.0, (upskillSec * 100.0) / d.activeSeconds)) : 0;
 
             var worklogFeed = BuildWorklogFeed(d, cfg, gitActivity);
+            var hourlyGrid = BuildHourlyGrid(d, cfg, gitActivity);
+            var sessionLogs = BuildSessionLogs(d, cfg, gitActivity);
 
             result["date"] = d.date;
             result["bootLabel"] = ShortTime(d.bootTime);
@@ -474,10 +481,257 @@ namespace WorklogDesktop
             result["ribbonBlocks"] = ribbonBlocks;
             result["wasteItems"] = wasteItems;
             result["hourlyBreakdown"] = hourlyBreakdown;
+            result["hourlyGrid"] = hourlyGrid;
+            result["sessionLogs"] = sessionLogs;
             result["improvements"] = improvements;
             result["worklogFeed"] = worklogFeed;
             result["eodSummary"] = eodSummary;
             return result;
+        }
+
+        private static List<Dictionary<string, object>> BuildHourlyGrid(DailySummary d, AppConfig cfg, Dictionary<string, object> gitActivity)
+        {
+            var grid = new List<Dictionary<string, object>>();
+            DateTime baseDate;
+            if (!DateTime.TryParseExact(d.date ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out baseDate))
+                baseDate = DateTime.Today;
+
+            var hourAppSec = new Dictionary<int, Dictionary<string, int>>();
+            var hourProjSec = new Dictionary<int, Dictionary<string, int>>();
+            var hourWinSec = new Dictionary<int, Dictionary<string, int>>();
+            var hourDeep = new int[24];
+            var hourDoc = new int[24];
+            var hourMeet = new int[24];
+            var hourWaste = new int[24];
+            var hourOff = new int[24];
+            var hourIdle = new int[24];
+            var hourCommits = new int[24];
+
+            for (int h = 0; h < 24; h++)
+            {
+                hourAppSec[h] = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                hourProjSec[h] = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                hourWinSec[h] = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (d.timeline != null)
+            {
+                foreach (TimelineEntry e in d.timeline)
+                {
+                    if (e.type == "event" || e.seconds <= 0) continue;
+                    DateTime st, en;
+                    if (!DateTime.TryParse(e.start, out st) || !DateTime.TryParse(e.end, out en) || en <= st)
+                        en = st.AddSeconds(e.seconds);
+                    double spanSec = Math.Max(1.0, (en - st).TotalSeconds);
+
+                    for (int h = 8; h <= 21; h++)
+                    {
+                        DateTime hs = baseDate.AddHours(h);
+                        DateTime he = hs.AddHours(1);
+                        int ov = OverlapSeconds(st, en, hs, he, e.seconds, spanSec);
+                        if (ov <= 0) continue;
+
+                        if (e.type == "idle") { hourIdle[h] += ov; continue; }
+                        if (e.type == "offline")
+                        {
+                            hourOff[h] += ov;
+                            string offKey = string.IsNullOrEmpty(e.label) ? "Offline Work" : e.label;
+                            hourAppSec[h][offKey] = (hourAppSec[h].ContainsKey(offKey) ? hourAppSec[h][offKey] : 0) + ov;
+                            continue;
+                        }
+
+                        string effCat = ResolveEffectiveCategory(cfg, e.app, e.title);
+                        string appNm = string.IsNullOrEmpty(e.app) ? effCat : e.app;
+                        hourAppSec[h][appNm] = (hourAppSec[h].ContainsKey(appNm) ? hourAppSec[h][appNm] : 0) + ov;
+
+                        string proj = ExtractProjectName(e.app, e.title);
+                        if (!string.IsNullOrEmpty(proj))
+                            hourProjSec[h][proj] = (hourProjSec[h].ContainsKey(proj) ? hourProjSec[h][proj] : 0) + ov;
+
+                        if (!string.IsNullOrEmpty(e.title))
+                        {
+                            string wk = appNm + " — " + (e.title.Length > 48 ? e.title.Substring(0, 45) + "..." : e.title);
+                            hourWinSec[h][wk] = (hourWinSec[h].ContainsKey(wk) ? hourWinSec[h][wk] : 0) + ov;
+                        }
+
+                        if (string.Equals(effCat, "Entertainment / Social", StringComparison.OrdinalIgnoreCase)) hourWaste[h] += ov;
+                        else if (string.Equals(effCat, "Meetings & Calls", StringComparison.OrdinalIgnoreCase)) hourMeet[h] += ov;
+                        else if (string.Equals(effCat, "Coding & DevTools", StringComparison.OrdinalIgnoreCase)) hourDeep[h] += ov;
+                        else hourDoc[h] += ov;
+                    }
+                }
+            }
+
+            if (gitActivity != null && gitActivity.ContainsKey("commits"))
+            {
+                var commits = gitActivity["commits"] as List<Dictionary<string, object>>;
+                if (commits != null)
+                {
+                    foreach (var c in commits)
+                    {
+                        string t = c.ContainsKey("time") ? Convert.ToString(c["time"]) : "";
+                        int hh;
+                        if (t.Length >= 2 && int.TryParse(t.Substring(0, 2), out hh) && hh >= 0 && hh < 24)
+                            hourCommits[hh]++;
+                    }
+                }
+            }
+
+            for (int h = 8; h <= 21; h++)
+            {
+                int act = hourDeep[h] + hourDoc[h] + hourMeet[h] + hourWaste[h] + hourOff[h];
+                if (act == 0 && d.hourly != null && h < d.hourly.Count && d.hourly[h].activeSeconds > 0)
+                {
+                    act = d.hourly[h].activeSeconds;
+                    hourDeep[h] = act;
+                    if (hourIdle[h] == 0) hourIdle[h] = d.hourly[h].idleSeconds;
+                }
+
+                string topApp = ""; int topAppS = 0;
+                foreach (var kv in hourAppSec[h]) { if (kv.Value > topAppS) { topAppS = kv.Value; topApp = kv.Key; } }
+                string topProj = ""; int topProjS = 0;
+                foreach (var kv in hourProjSec[h]) { if (kv.Value > topProjS) { topProjS = kv.Value; topProj = kv.Key; } }
+
+                string dom = "empty";
+                if (act > 0)
+                {
+                    int mx = hourDeep[h]; dom = "deep";
+                    if (hourOff[h] > mx) { mx = hourOff[h]; dom = "offline"; }
+                    if (hourDoc[h] > mx) { mx = hourDoc[h]; dom = "doc"; }
+                    if (hourMeet[h] > mx) { mx = hourMeet[h]; dom = "meet"; }
+                    if (hourWaste[h] > mx) { dom = "waste"; }
+                }
+                else if (hourIdle[h] >= 300) dom = "idle";
+
+                var breakdown = new List<Dictionary<string, object>>();
+                var winList = new List<KeyValuePair<string, int>>(hourWinSec[h].Count > 0 ? hourWinSec[h] : hourAppSec[h]);
+                winList.Sort(delegate(KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return b.Value.CompareTo(a.Value); });
+                for (int i = 0; i < Math.Min(6, winList.Count); i++)
+                    breakdown.Add(new Dictionary<string, object> { { "label", winList[i].Key }, { "seconds", winList[i].Value } });
+
+                grid.Add(new Dictionary<string, object>
+                {
+                    { "hour", h },
+                    { "startHHMM", h.ToString("00") + ":00" },
+                    { "label", h.ToString("00") + ":00–" + (h + 1).ToString("00") + ":00" },
+                    { "activeSec", act },
+                    { "deepSec", hourDeep[h] },
+                    { "docSec", hourDoc[h] },
+                    { "meetSec", hourMeet[h] },
+                    { "wasteSec", hourWaste[h] },
+                    { "offlineSec", hourOff[h] },
+                    { "idleSec", hourIdle[h] },
+                    { "topApp", topApp },
+                    { "topProject", topProj },
+                    { "commitsCount", hourCommits[h] },
+                    { "dominant", dom },
+                    { "items", breakdown }
+                });
+            }
+            return grid;
+        }
+
+        private static List<Dictionary<string, object>> BuildSessionLogs(DailySummary d, AppConfig cfg, Dictionary<string, object> gitActivity)
+        {
+            var merged = new List<Dictionary<string, object>>();
+            if (d.timeline != null)
+            {
+                foreach (TimelineEntry e in d.timeline)
+                {
+                    if (e.seconds <= 0 && e.type != "event") continue;
+                    if (e.type == "event")
+                    {
+                        if (!string.IsNullOrEmpty(e.label) && e.label.StartsWith("Sprint", StringComparison.OrdinalIgnoreCase)) continue;
+                        continue; // Keep Session Logs focused strictly on actual work/idle/offline blocks & commits
+                    }
+
+                    string kind = "doc";
+                    string appName = string.IsNullOrEmpty(e.app) ? "System" : e.app;
+                    string proj = "";
+                    string detail = e.title ?? "";
+
+                    if (e.type == "idle")
+                    {
+                        if (e.seconds < 120) continue;
+                        kind = "idle"; appName = "Idle / Away"; detail = "Unplanned away time";
+                    }
+                    else if (e.type == "offline")
+                    {
+                        kind = "offline"; proj = e.title ?? ""; detail = e.label ?? "Offline Block";
+                    }
+                    else
+                    {
+                        string effCat = ResolveEffectiveCategory(cfg, e.app, e.title);
+                        proj = ExtractProjectName(e.app, e.title);
+                        if (string.Equals(effCat, "Entertainment / Social", StringComparison.OrdinalIgnoreCase)) kind = "waste";
+                        else if (string.Equals(effCat, "Meetings & Calls", StringComparison.OrdinalIgnoreCase)) kind = "meet";
+                        else if (string.Equals(effCat, "Coding & DevTools", StringComparison.OrdinalIgnoreCase)) kind = "deep";
+                        else kind = "doc";
+                    }
+
+                    string stTime = ShortTime(e.start);
+                    string enTime = ShortTime(e.end);
+
+                    // Merge adjacent blocks of identical kind + app
+                    if (merged.Count > 0)
+                    {
+                        var prev = merged[merged.Count - 1];
+                        if ((string)prev["kind"] == kind && string.Equals((string)prev["app"], appName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            prev["seconds"] = (int)prev["seconds"] + e.seconds;
+                            prev["end"] = enTime;
+                            prev["range"] = (string)prev["start"] + " → " + enTime;
+                            if (string.IsNullOrEmpty((string)prev["project"]) && !string.IsNullOrEmpty(proj)) prev["project"] = proj;
+                            continue;
+                        }
+                    }
+
+                    merged.Add(new Dictionary<string, object>
+                    {
+                        { "kind", kind },
+                        { "start", stTime },
+                        { "end", enTime },
+                        { "range", stTime + " → " + enTime },
+                        { "seconds", e.seconds },
+                        { "app", appName },
+                        { "project", proj },
+                        { "detail", detail },
+                        { "sortKey", stTime }
+                    });
+                }
+            }
+
+            if (gitActivity != null && gitActivity.ContainsKey("commits"))
+            {
+                var commits = gitActivity["commits"] as List<Dictionary<string, object>>;
+                if (commits != null)
+                {
+                    foreach (var c in commits)
+                    {
+                        string tm = Convert.ToString(c["time"]) ?? "--:--";
+                        merged.Add(new Dictionary<string, object>
+                        {
+                            { "kind", "commit" },
+                            { "start", tm },
+                            { "end", tm },
+                            { "range", tm },
+                            { "seconds", 0 },
+                            { "app", Convert.ToString(c["repo"]) },
+                            { "project", Convert.ToString(c["branch"]) + " (" + Convert.ToString(c["hash"]) + ")" },
+                            { "detail", Convert.ToString(c["message"]) },
+                            { "sortKey", tm }
+                        });
+                    }
+                }
+            }
+
+            merged.RemoveAll(delegate(Dictionary<string, object> s) { return (string)s["kind"] != "commit" && (int)s["seconds"] < 60; });
+            merged.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                return string.Compare((string)b["sortKey"], (string)a["sortKey"], StringComparison.Ordinal);
+            });
+            if (merged.Count > 60) merged = merged.GetRange(0, 60);
+            return merged;
         }
 
         private static List<Dictionary<string, object>> BuildWorklogFeed(DailySummary d, AppConfig cfg, Dictionary<string, object> gitActivity)
@@ -488,7 +742,7 @@ namespace WorklogDesktop
                 foreach (TimelineEntry e in d.timeline)
                 {
                     if (e.type == "event" && !string.IsNullOrEmpty(e.label) &&
-                        (e.label.StartsWith("Sprint", StringComparison.OrdinalIgnoreCase) || e.label.StartsWith("Laptop", StringComparison.OrdinalIgnoreCase)))
+                        e.label.StartsWith("Laptop", StringComparison.OrdinalIgnoreCase))
                     {
                         feed.Add(new Dictionary<string, object>
                         {
@@ -540,45 +794,103 @@ namespace WorklogDesktop
             return feed;
         }
 
-        private static string BuildEodSummary(DailySummary d, int focusScore, int officeProductive, List<Dictionary<string, object>> projects, List<NoteItem> notes, Dictionary<string, object> gitActivity)
+        private static string BuildEodSummary(
+            DailySummary d, int focusScore, int officeProductive, int totalOfficeWasted,
+            string topWaster, int topWasterSec, int officeLongIdle, int officeSwitches,
+            List<Dictionary<string, object>> categories, List<Dictionary<string, object>> projects,
+            List<Dictionary<string, object>> improvements, Dictionary<string, object> gitActivity, Dictionary<string, object> ghActivity)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Upskill EOD Worklog · " + d.date);
-            sb.AppendLine("- Active Focus (9–8): " + FmtDur(officeProductive) + " (" + focusScore + "% Focus Score)");
+            sb.AppendLine("Upskill EOD Standup · " + d.date);
+            sb.AppendLine();
+
+            // 1. Daily Progress
+            sb.AppendLine("1. Daily Progress");
+            sb.AppendLine("- Total Active: " + FmtDur(d.activeSeconds) + " | Deep Focus (9–8): " + FmtDur(officeProductive) + " (" + focusScore + "% Focus Score)");
+            if (categories != null && categories.Count > 0)
+            {
+                var catBits = new List<string>();
+                for (int i = 0; i < Math.Min(4, categories.Count); i++)
+                    catBits.Add(categories[i]["name"] + ": " + FmtDur((int)categories[i]["seconds"]));
+                sb.AppendLine("- Time Split: " + string.Join(" · ", catBits));
+            }
+
+            // 2. What Was Done Today (Projects, Top Apps, Git Commits, PRs — NO Notes)
+            sb.AppendLine();
+            sb.AppendLine("2. What Was Done Today");
+            if (projects != null && projects.Count > 0)
+            {
+                for (int i = 0; i < Math.Min(5, projects.Count); i++)
+                    sb.AppendLine("- Project [" + projects[i]["name"] + "]: " + FmtDur((int)projects[i]["seconds"]));
+            }
+            if (d.apps != null && d.apps.Count > 0)
+            {
+                var topApps = new List<AppStats>(d.apps.Values);
+                topApps.Sort(delegate(AppStats a, AppStats b) { return b.activeSeconds.CompareTo(a.activeSeconds); });
+                var appBits = new List<string>();
+                for (int i = 0; i < Math.Min(4, topApps.Count); i++)
+                {
+                    if (topApps[i].activeSeconds >= 60)
+                        appBits.Add(topApps[i].appName + " (" + FmtDur(topApps[i].activeSeconds) + ")");
+                }
+                if (appBits.Count > 0) sb.AppendLine("- Top Apps: " + string.Join(", ", appBits));
+            }
             if (gitActivity != null && gitActivity.ContainsKey("totalCommitsToday"))
             {
                 int tc = (int)gitActivity["totalCommitsToday"];
                 int tp = (int)gitActivity["totalPushedToday"];
                 if (tc > 0)
                 {
-                    sb.AppendLine("- Git Worklog: " + tc + " commits (" + tp + " pushed)");
+                    sb.AppendLine("- Commits (" + tc + " total, " + tp + " pushed):");
                     var commits = gitActivity["commits"] as List<Dictionary<string, object>>;
                     if (commits != null)
                     {
-                        for (int i = 0; i < Math.Min(4, commits.Count); i++)
-                            sb.AppendLine("  • [" + commits[i]["repo"] + "] " + commits[i]["message"]);
+                        for (int i = 0; i < Math.Min(8, commits.Count); i++)
+                            sb.AppendLine("  • [" + commits[i]["time"] + " · " + commits[i]["repo"] + "] " + commits[i]["message"]);
                     }
                 }
             }
-            if (projects.Count > 0)
+            if (ghActivity != null && ghActivity.ContainsKey("pullRequests"))
             {
-                sb.AppendLine("- Projects Worked:");
-                for (int i = 0; i < Math.Min(4, projects.Count); i++)
-                    sb.AppendLine("  • " + projects[i]["name"] + " (" + FmtDur((int)projects[i]["seconds"]) + ")");
-            }
-            if (notes != null && notes.Count > 0)
-            {
-                int added = 0;
-                foreach (NoteItem n in notes)
+                var prs = ghActivity["pullRequests"] as List<Dictionary<string, object>>;
+                if (prs != null)
                 {
-                    if (n.archived) continue;
-                    string line = ((n.title ?? "") + " " + (n.content ?? "")).Trim().Replace("\r", "").Replace("\n", " / ");
-                    if (string.IsNullOrEmpty(line)) continue;
-                    if (added == 0) sb.AppendLine("- Notes / Updates:");
-                    if (line.Length > 100) line = line.Substring(0, 97) + "...";
-                    sb.AppendLine("  • " + line);
-                    if (++added >= 3) break;
+                    int prCount = 0;
+                    foreach (var pr in prs)
+                    {
+                        string ts = pr.ContainsKey("timestampLocal") ? Convert.ToString(pr["timestampLocal"]) : "";
+                        if (!string.IsNullOrEmpty(ts) && ts.StartsWith(d.date ?? "", StringComparison.Ordinal))
+                        {
+                            if (prCount == 0) sb.AppendLine("- Pull Requests:");
+                            sb.AppendLine("  • [" + Convert.ToString(pr["state"]).ToUpperInvariant() + " · " + pr["repo"] + "] #" + pr["number"] + " " + pr["title"]);
+                            if (++prCount >= 5) break;
+                        }
+                    }
                 }
+            }
+
+            // 3. What Went Wrong / Bottlenecks
+            sb.AppendLine();
+            sb.AppendLine("3. What Went Wrong / Bottlenecks");
+            bool anyIssue = false;
+            if (totalOfficeWasted >= 60) { sb.AppendLine("- Unfocused / Wasted Time: " + FmtDur(totalOfficeWasted)); anyIssue = true; }
+            if (!string.IsNullOrEmpty(topWaster) && topWasterSec >= 120) { sb.AppendLine("- Top Distraction: " + topWaster + " (" + FmtDur(topWasterSec) + ")"); anyIssue = true; }
+            if (officeLongIdle > 1800) { sb.AppendLine("- Long Idle Gaps (9–8): " + FmtDur(officeLongIdle)); anyIssue = true; }
+            if (officeSwitches >= 60) { sb.AppendLine("- High Context Switching: " + officeSwitches + " app switches during office hours"); anyIssue = true; }
+            if (gitActivity != null && gitActivity.ContainsKey("totalDirtyFiles") && (int)gitActivity["totalDirtyFiles"] > 0)
+            {
+                sb.AppendLine("- Uncommitted Local Edits: " + gitActivity["totalDirtyFiles"] + " modified files pending commit/push");
+                anyIssue = true;
+            }
+            if (!anyIssue) sb.AppendLine("- None — clean deep-work execution today.");
+
+            // 4. Next-Day Improvement Plan
+            if (improvements != null && improvements.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("4. Focus for Tomorrow");
+                for (int i = 0; i < Math.Min(2, improvements.Count); i++)
+                    sb.AppendLine("- " + improvements[i]["title"] + " (" + improvements[i]["impact"] + ")");
             }
             return sb.ToString().TrimEnd();
         }
@@ -595,6 +907,7 @@ namespace WorklogDesktop
             int weekAct = 0, weekProd = 0, weekWaste = 0, scoreSum = 0, scoreDays = 0;
             int prevScoreSum = 0, prevScoreDays = 0;
             var weekProj = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var weekApps = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             foreach (DailySummary d in allDays)
             {
@@ -613,6 +926,15 @@ namespace WorklogDesktop
                 weekAct += d.activeSeconds;
                 weekProd += rep.ContainsKey("officeProductiveSec") ? (int)rep["officeProductiveSec"] : 0;
                 weekWaste += rep.ContainsKey("officeTotalWastedSec") ? (int)rep["officeTotalWastedSec"] : 0;
+                if (d.apps != null)
+                {
+                    foreach (AppStats a in d.apps.Values)
+                    {
+                        if (cfg != null && cfg.ignoredApps != null && cfg.ignoredApps.Contains(a.processName)) continue;
+                        string nm = string.IsNullOrEmpty(a.appName) ? a.processName : a.appName;
+                        if (!string.IsNullOrEmpty(nm)) weekApps[nm] = (weekApps.ContainsKey(nm) ? weekApps[nm] : 0) + a.activeSeconds;
+                    }
+                }
                 if (d.activeSeconds >= 60)
                 {
                     scoreSum += rep.ContainsKey("focusScore") ? (int)rep["focusScore"] : 0;
@@ -650,6 +972,12 @@ namespace WorklogDesktop
             for (int h = 0; h < 24; h++)
                 hourBars.Add(new Dictionary<string, object> { { "hour", h }, { "label", h.ToString("00") }, { "activeSeconds", hourActive[h] } });
 
+            string topAppName = ""; int topAppSec = 0;
+            foreach (KeyValuePair<string, int> kv in weekApps)
+            {
+                if (kv.Value > topAppSec) { topAppSec = kv.Value; topAppName = kv.Key; }
+            }
+
             return new Dictionary<string, object>
             {
                 { "rangeLabel", startDt.ToString("MMM dd", CultureInfo.InvariantCulture) + " – " + endDt.ToString("MMM dd", CultureInfo.InvariantCulture) },
@@ -659,6 +987,9 @@ namespace WorklogDesktop
                 { "totalActiveSec", weekAct },
                 { "officeProductiveSec", weekProd },
                 { "officeWasteSec", weekWaste },
+                { "topApp", topAppSec > 0 ? (topAppName + " · " + FmtDur(topAppSec)) : "—" },
+                { "topAppName", topAppName },
+                { "topAppSec", topAppSec },
                 { "peakHourLabel", bestSec > 0 ? bestH.ToString("00") + ":00 – " + ((bestH + 1) % 24).ToString("00") + ":00" : "--:--" },
                 { "hourlyPattern", hourBars },
                 { "topProjects", topProjList }
@@ -700,7 +1031,7 @@ namespace WorklogDesktop
                     { "tag", "OFFICE IDLE GAP" },
                     { "title", "Tighten long breaks inside 09:00–20:00" },
                     { "impact", "Saves " + FmtDur(excess) },
-                    { "detail", "Logged " + FmtDur(officeLongIdle) + " in idle gaps >= 5m during office hours. Try 50m sprint / 10m deliberate break." }
+                    { "detail", "Logged " + FmtDur(officeLongIdle) + " in idle gaps >= 5m during office hours. Batch breaks cleanly between focused blocks." }
                 });
             }
 
@@ -713,7 +1044,7 @@ namespace WorklogDesktop
                     { "tag", "DEEP WORK" },
                     { "title", "Lower context-switching pace (" + Math.Round(swPerHr) + "/hr)" },
                     { "impact", "+15–20% Focus" },
-                    { "detail", "Switched apps " + officeSwitches + " times in office hours. Run a 50m Focus Sprint with only 1 IDE + 1 doc window." }
+                    { "detail", "Switched apps " + officeSwitches + " times in office hours. Keep only 1 IDE + 1 doc window open during deep work." }
                 });
             }
 
@@ -735,7 +1066,7 @@ namespace WorklogDesktop
                     { "tag", "OFFICE UTILIZATION" },
                     { "title", "Build steady 6h+ deep time in 09:00–20:00" },
                     { "impact", FmtDur(Math.Max(0, 21600 - officeActive)) + " upside" },
-                    { "detail", "Currently " + FmtDur(officeActive) + " active inside 09:00–20:00. Start a morning sprint block right by 10:00." }
+                    { "detail", "Currently " + FmtDur(officeActive) + " active inside 09:00–20:00. Start an uninterrupted coding block right by 10:00." }
                 });
             }
 

@@ -5,7 +5,7 @@ namespace WorklogDesktop
 {
     public static class AppInfo
     {
-        public const string Version = "3.1.1";
+        public const string Version = "3.2.0";
         public const string RepoSlug = "pratik-jetani-blobstation/app";
     }
 

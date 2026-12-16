@@ -22,7 +22,7 @@ namespace WorklogDesktop
             {
                 List<string> gitDirs = DiscoverGitRepos(cfg);
                 string todayPrefix = DateTime.Now.ToString("yyyy-MM-dd");
-                string since14d = DateTime.Now.AddDays(-14).ToString("yyyy-MM-dd 00:00:00");
+                string since30d = DateTime.Now.AddDays(-30).ToString("yyyy-MM-dd 00:00:00");
                 string ghUser = (cfg != null && !string.IsNullOrWhiteSpace(cfg.githubUsername)) ? cfg.githubUsername.Trim() : "";
 
                 foreach (string root in gitDirs)
@@ -47,7 +47,7 @@ namespace WorklogDesktop
                     string lastCommitAt = "";
                     string lastCommitMsg = "";
 
-                    string logRaw = RunGit(root, "log --since=\"" + since14d + "\" --pretty=format:\"%h|%s|%aI|%an\"");
+                    string logRaw = RunGit(root, "log --since=\"" + since30d + "\" --pretty=format:\"%h|%s|%aI|%an\"");
                     if (!string.IsNullOrWhiteSpace(logRaw))
                     {
                         string[] lines = logRaw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -178,7 +178,7 @@ namespace WorklogDesktop
                 return string.Compare((string)b["iso"], (string)a["iso"], StringComparison.Ordinal);
             });
             if (commitsTodayOut.Count > 30) commitsTodayOut = commitsTodayOut.GetRange(0, 30);
-            if (recentCommitsOut.Count > 60) recentCommitsOut = recentCommitsOut.GetRange(0, 60);
+            if (recentCommitsOut.Count > 120) recentCommitsOut = recentCommitsOut.GetRange(0, 120);
 
             result["repos"] = reposOut;
             result["commits"] = commitsTodayOut;

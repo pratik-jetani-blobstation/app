@@ -36,8 +36,8 @@ namespace WorklogDesktop
             trayMenu.Items.Add("Open Upskill", null, delegate { OpenDashboardWindow(""); });
             trayMenu.Items.Add("GitHub Studio", null, delegate { OpenDashboardWindow("github"); });
             trayMenu.Items.Add("Timeline & Daily Audit", null, delegate { OpenDashboardWindow("report"); });
+            trayMenu.Items.Add("Projects & Reports", null, delegate { OpenDashboardWindow("projects"); });
             trayMenu.Items.Add("Notebook", null, delegate { OpenDashboardWindow("notebook"); });
-            trayMenu.Items.Add("Start 50m Focus Sprint", null, delegate { _engine.StartSprint(50, ""); });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("Check for Updates", null, delegate { OnCheckUpdates(); });
             trayMenu.Items.Add("Export CSV", null, delegate { OnExportCsv(); });

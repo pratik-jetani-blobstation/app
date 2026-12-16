@@ -164,17 +164,17 @@ namespace WorklogDesktop
             });
 
             var myCommits = new List<Dictionary<string, object>>();
-            DateTime since14 = DateTime.UtcNow.AddDays(-14);
-            string since14Iso = since14.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            DateTime since30 = DateTime.UtcNow.AddDays(-30);
+            string since30Iso = since30.ToString("yyyy-MM-ddTHH:mm:ssZ");
             int checkedRepos = 0;
             foreach (var r in candidatesForCommits)
             {
-                if (checkedRepos >= 14) break;
-                if (ParseUtc(Str(r, "pushedAt", "")) < since14 && IntVal(r, "commitsYear") <= 0) continue;
+                if (checkedRepos >= 18) break;
+                if (ParseUtc(Str(r, "pushedAt", "")) < since30 && IntVal(r, "commitsYear") <= 0) continue;
                 string full = Str(r, "fullName", "");
                 string defBranch = Str(r, "defaultBranch", "main");
                 checkedRepos++;
-                int found = FetchRepoAuthorCommits(full, defBranch, login, since14Iso, token, js, myCommits);
+                int found = FetchRepoAuthorCommits(full, defBranch, login, since30Iso, token, js, myCommits);
                 r["commits14d"] = found;
                 if (found > 0) contributedSlugs.Add(full);
             }
@@ -200,7 +200,7 @@ namespace WorklogDesktop
             {
                 return string.Compare(Str(b, "iso", ""), Str(a, "iso", ""), StringComparison.Ordinal);
             });
-            if (myCommits.Count > 60) myCommits = myCommits.GetRange(0, 60);
+            if (myCommits.Count > 120) myCommits = myCommits.GetRange(0, 120);
 
             FinalizeCollections(activeRepos, myCommits, prList, calendarList,
                 totalCommits, totalPRs, totalReviews, totalIssues, restrictedCount, todayContributions, result);
@@ -294,17 +294,17 @@ namespace WorklogDesktop
                 }
             }
 
-            // Also fetch commits directly on top 5 active public repos (in case events API omitted older commits inside 14d)
-            string since14Iso = DateTime.UtcNow.AddDays(-14).ToString("yyyy-MM-ddTHH:mm:ssZ");
+            // Also fetch commits directly on top 8 active public repos (30d rolling)
+            string since30Iso = DateTime.UtcNow.AddDays(-30).ToString("yyyy-MM-ddTHH:mm:ssZ");
             int checkedPub = 0;
             foreach (var r in allRepoMap.Values)
             {
-                if (checkedPub >= 5) break;
+                if (checkedPub >= 8) break;
                 string full = Str(r, "fullName", "");
-                if (!activeSlugs.Contains(full) && ParseUtc(Str(r, "pushedAt", "")) < DateTime.UtcNow.AddDays(-14)) continue;
+                if (!activeSlugs.Contains(full) && ParseUtc(Str(r, "pushedAt", "")) < DateTime.UtcNow.AddDays(-30)) continue;
                 checkedPub++;
                 var tmp = new List<Dictionary<string, object>>();
-                int f = FetchRepoAuthorCommits(full, Str(r, "defaultBranch", "main"), login, since14Iso, "", js, tmp);
+                int f = FetchRepoAuthorCommits(full, Str(r, "defaultBranch", "main"), login, since30Iso, "", js, tmp);
                 r["commits14d"] = f;
                 if (f > 0) activeSlugs.Add(full);
                 foreach (var c in tmp)
@@ -347,7 +347,7 @@ namespace WorklogDesktop
             {
                 return string.Compare(Str(b, "iso", ""), Str(a, "iso", ""), StringComparison.Ordinal);
             });
-            if (myCommits.Count > 60) myCommits = myCommits.GetRange(0, 60);
+            if (myCommits.Count > 120) myCommits = myCommits.GetRange(0, 120);
 
             FinalizeCollections(activeRepos, myCommits, prList, calList,
                 Math.Max(totalCommits, myCommits.Count), prList.Count, 0, 0, 0, todayCnt, result);
@@ -360,7 +360,7 @@ namespace WorklogDesktop
             int added = 0;
             try
             {
-                string url = string.Format("https://api.github.com/repos/{0}/commits?author={1}&since={2}&per_page=20",
+                string url = string.Format("https://api.github.com/repos/{0}/commits?author={1}&since={2}&per_page=30",
                     fullName, Uri.EscapeDataString(author), Uri.EscapeDataString(sinceUtcIso));
                 IEnumerable items = HttpGetJson(url, token, js) as IEnumerable;
                 if (items == null) return 0;
@@ -478,7 +478,7 @@ namespace WorklogDesktop
             var prList = new List<Dictionary<string, object>>();
             try
             {
-                string url = "https://api.github.com/search/issues?q=" + searchQ + "&sort=updated&order=desc&per_page=30";
+                string url = "https://api.github.com/search/issues?q=" + searchQ + "&sort=updated&order=desc&per_page=40";
                 Dictionary<string, object> root = HttpGetJson(url, token, js) as Dictionary<string, object>;
                 IEnumerable items = root != null && root.ContainsKey("items") ? root["items"] as IEnumerable : null;
                 if (items == null) return prList;
@@ -545,6 +545,7 @@ namespace WorklogDesktop
             {
                 { "totalRepos", activeRepos.Count },
                 { "commits14d", myCommits.Count },
+                { "commits30d", myCommits.Count },
                 { "totalCommitsYear", totalCommits },
                 { "restrictedCommitsYear", restrictedCount },
                 { "totalPRsYear", totalPRs },
