@@ -5,8 +5,8 @@ namespace WorklogDesktop
 {
     public static class AppInfo
     {
-        public const string Version = "1.8.0";
-        public const string RepoSlug = "pratik-blob/app";
+        public const string Version = "2.1.0";
+        public const string RepoSlug = "pratik-jetani-blobstation/app";
     }
 
     public class AppConfig
@@ -16,14 +16,19 @@ namespace WorklogDesktop
         public int idleThresholdSeconds { get; set; }
         public int saveIntervalSeconds { get; set; }
         public double dailyGoalHours { get; set; }
+        public bool workdaysOnlyStreak { get; set; }
         public bool trackClicks { get; set; }
         public bool trackKeyCount { get; set; }
         public bool startWithWindows { get; set; }
         public bool autoCheckUpdates { get; set; }
+        public bool enableDistractionNudge { get; set; }
+        public int distractionNudgeMinutes { get; set; }
+        public bool enableAmbientFx { get; set; }
         public string heatmapTheme { get; set; }
         public int preferredPort { get; set; }
         public List<string> ignoredApps { get; set; }
         public List<string> ignoredTitleKeywords { get; set; }
+        public List<string> gitRepoRoots { get; set; }
         public Dictionary<string, string> appAliases { get; set; }
         public Dictionary<string, string> appCategories { get; set; }
 
@@ -34,17 +39,29 @@ namespace WorklogDesktop
             idleThresholdSeconds = 180;
             saveIntervalSeconds = 10;
             dailyGoalHours = 8.0;
+            workdaysOnlyStreak = true;
             trackClicks = true;
             trackKeyCount = true;
             startWithWindows = false;
             autoCheckUpdates = true;
+            enableDistractionNudge = true;
+            distractionNudgeMinutes = 10;
+            enableAmbientFx = false;
             heatmapTheme = "anime-gear5";
             preferredPort = 48210;
-            ignoredApps = new List<string> { "LockApp", "ScreenClippingHost", "SearchHost", "ShellExperienceHost" };
+            ignoredApps = new List<string>
+            {
+                "LockApp", "ScreenClippingHost", "SearchHost", "ShellExperienceHost",
+                "ShellHost", "PickerHost", "msedgewebview2", "OpenWith",
+                "copilotapphost", "ApplicationFrameHost", "StartMenuExperienceHost", "TextInputHost"
+            };
             ignoredTitleKeywords = new List<string> { "InPrivate", "Incognito", "1Password", "Bitwarden", "KeePass" };
+            gitRepoRoots = new List<string>();
             appAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "Code", "VS Code" },
+                { "Cursor", "Cursor" },
+                { "Antigravity IDE", "Antigravity IDE" },
                 { "chrome", "Google Chrome" },
                 { "msedge", "Microsoft Edge" },
                 { "brave", "Brave Browser" },
@@ -53,28 +70,51 @@ namespace WorklogDesktop
                 { "powershell", "PowerShell" },
                 { "pwsh", "PowerShell 7" },
                 { "explorer", "File Explorer" },
+                { "GitHubDesktop", "GitHub Desktop" },
+                { "dbeaver", "DBeaver" },
+                { "Docker Desktop", "Docker Desktop" },
+                { "ms-teams", "Microsoft Teams" },
+                { "Teams", "Microsoft Teams" },
+                { "slack", "Slack" },
+                { "Discord", "Discord" },
+                { "OUTLOOK", "Outlook" },
+                { "olk", "Outlook" },
                 { "WhatsApp", "WhatsApp" },
                 { "Spotify", "Spotify" },
                 { "Notion", "Notion" },
                 { "Figma", "Figma" },
-                { "Postman", "Postman" }
+                { "Postman", "Postman" },
+                { "CalculatorApp", "Calculator" },
+                { "SnippingTool", "Snipping Tool" }
             };
             appCategories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                { "VS Code", "Coding" },
-                { "Antigravity", "Coding" },
-                { "Windows Terminal", "Coding" },
-                { "PowerShell", "Coding" },
-                { "PowerShell 7", "Coding" },
-                { "Postman", "Coding" },
+                { "VS Code", "Coding & DevTools" },
+                { "Cursor", "Coding & DevTools" },
+                { "Antigravity IDE", "Coding & DevTools" },
+                { "Windows Terminal", "Coding & DevTools" },
+                { "PowerShell", "Coding & DevTools" },
+                { "PowerShell 7", "Coding & DevTools" },
+                { "Postman", "Coding & DevTools" },
+                { "DBeaver", "Coding & DevTools" },
+                { "GitHub Desktop", "Coding & DevTools" },
+                { "GitHubDesktop", "Coding & DevTools" },
+                { "Docker Desktop", "Coding & DevTools" },
                 { "Google Chrome", "Browser" },
                 { "Microsoft Edge", "Browser" },
                 { "Brave Browser", "Browser" },
                 { "Firefox", "Browser" },
-                { "WhatsApp", "Chat" },
+                { "Microsoft Teams", "Meetings & Calls" },
+                { "Slack", "Meetings & Calls" },
+                { "Discord", "Meetings & Calls" },
+                { "Outlook", "Meetings & Calls" },
+                { "WhatsApp", "Meetings & Calls" },
                 { "Spotify", "Entertainment" },
                 { "Notion", "Notes & Docs" },
-                { "Figma", "Design" }
+                { "Figma", "Design" },
+                { "File Explorer", "System" },
+                { "Calculator", "System" },
+                { "Snipping Tool", "System" }
             };
         }
     }
@@ -137,6 +177,8 @@ namespace WorklogDesktop
         public string content { get; set; }
         public string tag { get; set; }
         public bool pinned { get; set; }
+        public string color { get; set; }
+        public bool archived { get; set; }
         public string createdAt { get; set; }
         public string updatedAt { get; set; }
     }
@@ -164,7 +206,7 @@ namespace WorklogDesktop
         public DailySummary()
         {
             apps = new Dictionary<string, AppStats>(StringComparer.OrdinalIgnoreCase);
-            windows = new Dictionary<string, WindowStats>();
+            windows = new Dictionary<string, WindowStats>(StringComparer.OrdinalIgnoreCase);
             hourly = new List<HourBucket>();
             timeline = new List<TimelineEntry>();
         }

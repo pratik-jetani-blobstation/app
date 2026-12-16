@@ -14,6 +14,7 @@ if (-not (Test-Path $csc)) {
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
+$libDir = Join-Path $root "lib"
 $outExe = Join-Path $buildDir "WorklogDesktop.exe"
 $dashHtml = Join-Path $srcDir "dashboard.html"
 $icoPath = Join-Path $srcDir "app.ico"
@@ -25,11 +26,16 @@ $csFiles = Get-ChildItem $srcDir -Filter "*.cs" | ForEach-Object { $_.FullName }
     /resource:"$srcDir\char-hinata.jpg,WorklogDesktop.char-hinata.jpg" `
     /resource:"$srcDir\char-gojo.jpg,WorklogDesktop.char-gojo.jpg" `
     /resource:"$srcDir\char-naruto.jpg,WorklogDesktop.char-naruto.jpg" `
+    /resource:"$libDir\Microsoft.Web.WebView2.Core.dll,WorklogDesktop.Microsoft.Web.WebView2.Core.dll" `
+    /resource:"$libDir\Microsoft.Web.WebView2.WinForms.dll,WorklogDesktop.Microsoft.Web.WebView2.WinForms.dll" `
+    /resource:"$libDir\WebView2Loader.dll,WorklogDesktop.WebView2Loader.dll" `
     /reference:System.dll `
     /reference:System.Core.dll `
     /reference:System.Drawing.dll `
     /reference:System.Windows.Forms.dll `
     /reference:System.Web.Extensions.dll `
+    /reference:"$libDir\Microsoft.Web.WebView2.Core.dll" `
+    /reference:"$libDir\Microsoft.Web.WebView2.WinForms.dll" `
     $csFiles
 
 if ($LASTEXITCODE -ne 0) {

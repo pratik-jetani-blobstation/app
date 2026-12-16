@@ -193,8 +193,17 @@ namespace WorklogDesktop
             if (method == "POST" && path == "/api/notes/save")
             {
                 var d = ParseBody(body);
-                NoteItem item = _engine.SaveNoteItem(GetStr(d, "id", ""), GetStr(d, "content", ""));
+                bool? arch = d.ContainsKey("archived") ? (bool?)GetBool(d, "archived", false) : null;
+                string content = d.ContainsKey("content") ? GetStr(d, "content", "") : null;
+                NoteItem item = _engine.SaveNoteItem(GetStr(d, "id", ""), content, GetStr(d, "color", ""), arch);
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(item));
+                return;
+            }
+            if (method == "POST" && path == "/api/notes/archive")
+            {
+                var d = ParseBody(body);
+                _engine.ToggleNoteArchive(GetStr(d, "id", ""), GetBool(d, "archived", true));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
                 return;
             }
             if (method == "POST" && path == "/api/notes/delete")
@@ -202,6 +211,24 @@ namespace WorklogDesktop
                 var d = ParseBody(body);
                 _engine.DeleteNoteItem(GetStr(d, "id", ""));
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/sprint/start")
+            {
+                var d = ParseBody(body);
+                _engine.StartSprint(GetInt(d, "minutes", 50), GetStr(d, "label", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/sprint/stop")
+            {
+                _engine.StopSprint();
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/git/refresh")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.RefreshGitSnapshot()));
                 return;
             }
             if (method == "POST" && path == "/api/update/check")
