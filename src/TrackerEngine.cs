@@ -49,7 +49,9 @@ namespace WorklogDesktop
         private int _distractionStreakSec;
         private bool _nudgeSentForStreak;
         private DateTime _lastGitScanUtc = DateTime.MinValue;
+        private DateTime _lastGitHubSyncUtc = DateTime.MinValue;
         private Dictionary<string, object> _gitSnapshot = new Dictionary<string, object>();
+        private Dictionary<string, object> _githubSnapshot = new Dictionary<string, object>();
 
         private int _pendingLeftClicks;
         private int _pendingRightClicks;
@@ -67,6 +69,7 @@ namespace WorklogDesktop
             _json.MaxJsonLength = 64 * 1024 * 1024;
             _config = _storage.LoadConfig();
             _notes = _storage.LoadNotes();
+            _githubSnapshot = _storage.LoadGitHubCache() ?? new Dictionary<string, object>();
 
             LoadOrCreateToday();
             string nowIso = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss");
@@ -86,6 +89,7 @@ namespace WorklogDesktop
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     RefreshGitSnapshot();
+                    RefreshGitHubSnapshot();
                     Thread.Sleep(4000);
                     if (_config.autoCheckUpdates) CheckUpdatesNow();
                 });
@@ -261,7 +265,78 @@ namespace WorklogDesktop
             return snap;
         }
 
-        public NoteItem SaveNoteItem(string id, string content, string color, bool? archived)
+        public Dictionary<string, object> RefreshGitHubSnapshot()
+        {
+            string username, token;
+            lock (_lock)
+            {
+                username = _config != null ? _config.githubUsername : "pratik-jetani-blobstation";
+                token = _storage.LoadGitHubToken();
+            }
+            var snap = GitHubApiService.FetchAll(username, token);
+            lock (_lock)
+            {
+                _githubSnapshot = snap;
+                _lastGitHubSyncUtc = DateTime.UtcNow;
+                _storage.SaveGitHubCache(snap);
+            }
+            return snap;
+        }
+
+        public Dictionary<string, object> SaveGitHubToken(string rawToken)
+        {
+            _storage.SaveGitHubToken(rawToken);
+            string hint = _storage.GetGitHubTokenHint();
+            bool connected = !string.IsNullOrEmpty(hint);
+            var snap = RefreshGitHubSnapshot();
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "connected", connected },
+                { "tokenHint", hint },
+                { "github", snap }
+            };
+        }
+
+        public void LogOfflineEntry(string activity, string category, string project, int minutes, string startHHMM)
+        {
+            int mins = Math.Max(1, Math.Min(480, minutes));
+            string act = string.IsNullOrWhiteSpace(activity) ? "Offline Focus" : activity.Trim();
+            string cat = string.IsNullOrWhiteSpace(category) ? "Offline Work" : category.Trim();
+            string lbl = string.IsNullOrWhiteSpace(project) ? act : (act + " [" + project.Trim() + "]");
+            DateTime now = DateTime.Now;
+            DateTime endDt = now;
+            DateTime startDt = now.AddMinutes(-mins);
+            if (!string.IsNullOrWhiteSpace(startHHMM))
+            {
+                DateTime parsed;
+                if (DateTime.TryParseExact(now.ToString("yyyy-MM-dd") + " " + startHHMM.Trim(), "yyyy-MM-dd HH:mm",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+                {
+                    startDt = parsed;
+                    endDt = parsed.AddMinutes(mins);
+                }
+            }
+            lock (_lock)
+            {
+                _today.activeSeconds += mins * 60;
+                int h = Math.Max(0, Math.Min(23, startDt.Hour));
+                if (_today.hourly != null && h < _today.hourly.Count) _today.hourly[h].activeSeconds += mins * 60;
+                _today.timeline.Add(new TimelineEntry
+                {
+                    type = "offline",
+                    label = lbl,
+                    app = cat,
+                    title = project ?? "",
+                    start = startDt.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    end = endDt.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    seconds = mins * 60
+                });
+                _storage.SaveDaily(_today);
+            }
+        }
+
+        public NoteItem SaveNoteItem(string id, string content, string color, bool? archived, string tag = null, bool? pinned = null)
         {
             string nowIso = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             lock (_lock)
@@ -281,14 +356,16 @@ namespace WorklogDesktop
                         id = Guid.NewGuid().ToString("N").Substring(0, 10),
                         createdAt = nowIso,
                         color = "default",
-                        archived = false
+                        archived = false,
+                        pinned = false,
+                        tag = ""
                     };
                     _notes.Insert(0, item);
                 }
                 item.title = "";
                 if (content != null) item.content = content.Trim();
-                item.tag = "";
-                item.pinned = false;
+                if (tag != null) item.tag = tag.Trim();
+                if (pinned.HasValue) item.pinned = pinned.Value;
                 if (!string.IsNullOrEmpty(color)) item.color = color.Trim().ToLowerInvariant();
                 if (archived.HasValue) item.archived = archived.Value;
                 item.updatedAt = nowIso;
@@ -402,6 +479,39 @@ namespace WorklogDesktop
                     if (dm >= 3 && dm <= 60) _config.distractionNudgeMinutes = dm;
                 }
                 if (incoming.ContainsKey("enableAmbientFx")) _config.enableAmbientFx = Convert.ToBoolean(incoming["enableAmbientFx"]);
+                if (incoming.ContainsKey("quietBackgroundMode")) _config.quietBackgroundMode = Convert.ToBoolean(incoming["quietBackgroundMode"]);
+                if (incoming.ContainsKey("sidebarCollapsed")) _config.sidebarCollapsed = Convert.ToBoolean(incoming["sidebarCollapsed"]);
+                if (incoming.ContainsKey("githubUsername"))
+                {
+                    string u = Convert.ToString(incoming["githubUsername"]);
+                    if (!string.IsNullOrWhiteSpace(u)) _config.githubUsername = u.Trim();
+                }
+                if (incoming.ContainsKey("uiThemeMode"))
+                {
+                    string tm = Convert.ToString(incoming["uiThemeMode"]);
+                    if (!string.IsNullOrWhiteSpace(tm)) _config.uiThemeMode = tm.Trim();
+                }
+                if (incoming.ContainsKey("dailyDistractionLimitMinutes"))
+                {
+                    int dl = Convert.ToInt32(incoming["dailyDistractionLimitMinutes"]);
+                    if (dl >= 5 && dl <= 240) _config.dailyDistractionLimitMinutes = dl;
+                }
+                if (incoming.ContainsKey("projectRules") && incoming["projectRules"] is System.Collections.IEnumerable && !(incoming["projectRules"] is string))
+                {
+                    var newRules = new List<ProjectRule>();
+                    foreach (object rObj in (System.Collections.IEnumerable)incoming["projectRules"])
+                    {
+                        var rd = rObj as Dictionary<string, object>;
+                        if (rd == null) continue;
+                        string rName = rd.ContainsKey("name") ? Convert.ToString(rd["name"]) : "";
+                        string rPat = rd.ContainsKey("matchPattern") ? Convert.ToString(rd["matchPattern"]) : "";
+                        string rCat = rd.ContainsKey("category") ? Convert.ToString(rd["category"]) : "Coding & DevTools";
+                        string rCol = rd.ContainsKey("color") ? Convert.ToString(rd["color"]) : "#8b5cf6";
+                        if (!string.IsNullOrWhiteSpace(rName) && !string.IsNullOrWhiteSpace(rPat))
+                            newRules.Add(new ProjectRule { name = rName.Trim(), matchPattern = rPat.Trim(), category = rCat, color = rCol });
+                    }
+                    _config.projectRules = newRules;
+                }
                 if (incoming.ContainsKey("gitRepoRootsText"))
                 {
                     string rawRoots = Convert.ToString(incoming["gitRepoRootsText"]) ?? "";
@@ -512,6 +622,8 @@ namespace WorklogDesktop
             string sprintLabel;
 
             Dictionary<string, object> gitSnap;
+            Dictionary<string, object> ghSnap;
+            string ghTokenHint = _storage.GetGitHubTokenHint();
 
             lock (_lock)
             {
@@ -526,6 +638,7 @@ namespace WorklogDesktop
                 sprintLabel = _sprintLabel ?? "Deep Work";
                 if (_sprintActive) sprintRemainingSec = Math.Max(0, (int)Math.Ceiling((_sprintEndUtc - DateTime.UtcNow).TotalSeconds));
                 gitSnap = _gitSnapshot ?? new Dictionary<string, object>();
+                ghSnap = _githubSnapshot ?? new Dictionary<string, object>();
             }
 
             StreakSummary streaks = StorageService.ComputeStreaks(days, cfg.dailyGoalHours, todayStr, cfg.workdaysOnlyStreak);
@@ -612,6 +725,9 @@ namespace WorklogDesktop
                 { "sprint", sprintObj },
                 { "liveNow", liveNowObj },
                 { "gitActivity", gitSnap },
+                { "githubActivity", ghSnap },
+                { "githubConnected", !string.IsNullOrEmpty(ghTokenHint) },
+                { "githubTokenHint", ghTokenHint },
                 { "weeklyInsights", DailyReportAnalyzer.BuildWeeklyInsights(days, cfg, todayStr) },
                 { "days", serializedDays }
             };
@@ -650,6 +766,11 @@ namespace WorklogDesktop
             {
                 _lastGitScanUtc = utcNow;
                 ThreadPool.QueueUserWorkItem(delegate { RefreshGitSnapshot(); });
+            }
+            if ((utcNow - _lastGitHubSyncUtc).TotalSeconds >= 600)
+            {
+                _lastGitHubSyncUtc = utcNow;
+                ThreadPool.QueueUserWorkItem(delegate { RefreshGitHubSnapshot(); });
             }
             if (_config.autoCheckUpdates && _lastUpdateCheckUtc != DateTime.MinValue && (utcNow - _lastUpdateCheckUtc).TotalHours >= 6)
             {

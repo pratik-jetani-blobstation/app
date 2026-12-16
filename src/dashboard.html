@@ -6,1365 +6,1646 @@
   <title>Upskill</title>
   <style>
     :root {
-      --bg: #09090e;
-      --surface: rgba(17, 17, 25, 0.9);
-      --surface-solid: #111119;
-      --surface-2: #171723;
+      --bg: #0b0b10;
+      --rail: #0e0e15;
+      --surface: #12121b;
+      --surface-2: #181824;
+      --surface-hover: #1d1d2b;
       --border: rgba(255, 255, 255, 0.08);
-      --border-glow: rgba(139, 92, 246, 0.42);
-      --text: #f4f4f8;
-      --muted: #8c8ca1;
-      --accent: #a78bfa;
-      --accent-2: #7c3aed;
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f3f4f8;
+      --text-dim: #b4b6c7;
+      --muted: #7c7f94;
+      --accent: #8b5cf6;
+      --accent-soft: rgba(139, 92, 246, 0.14);
+      --accent-2: #6d28d9;
       --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
       --gold: #fbbf24;
+      --gold-soft: rgba(251, 191, 36, 0.14);
       --danger: #fb7185;
-      --l0: #161622;
+      --danger-soft: rgba(251, 113, 133, 0.14);
+      --l0: #171723;
       --l1: #4c1d95;
       --l2: #6d28d9;
       --l3: #8b5cf6;
       --l4: #c084fc;
-      --ambient: rgba(124, 58, 237, 0.14);
+      --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-display: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
     }
-    body.theme-nothing {
-      --accent: #f43f5e; --accent-2: #be123c;
+    body.accent-crimson {
+      --accent: #f43f5e; --accent-2: #be123c; --accent-soft: rgba(244, 63, 94, 0.14);
       --l1: #4c0519; --l2: #9f1239; --l3: #e11d48; --l4: #fb7185;
-      --border-glow: rgba(244, 63, 94, 0.42); --ambient: rgba(225, 29, 72, 0.14);
     }
-    body.theme-ocean {
-      --accent: #38bdf8; --accent-2: #0284c7;
+    body.accent-ocean {
+      --accent: #38bdf8; --accent-2: #0284c7; --accent-soft: rgba(56, 189, 248, 0.14);
       --l1: #0c4a6e; --l2: #0369a1; --l3: #0ea5e9; --l4: #7dd3fc;
-      --border-glow: rgba(56, 189, 248, 0.42); --ambient: rgba(14, 165, 233, 0.14);
     }
-    body.theme-green {
-      --accent: #34d399; --accent-2: #059669;
+    body.accent-emerald {
+      --accent: #34d399; --accent-2: #059669; --accent-soft: rgba(52, 211, 153, 0.14);
       --l1: #064e3b; --l2: #047857; --l3: #10b981; --l4: #6ee7b7;
-      --border-glow: rgba(52, 211, 153, 0.42); --ambient: rgba(16, 185, 129, 0.14);
     }
+
     * { box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
     *::-webkit-scrollbar { width: 0; height: 0; display: none; }
-    html { scroll-behavior: smooth; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      background-color: var(--bg);
-      background-image: radial-gradient(ellipse 75% 40% at 50% -10%, var(--ambient), transparent 72%);
+      background: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI Variable Display", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
-      line-height: 1.44;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.48;
+      -webkit-font-smoothing: subpixel-antialiased;
+      text-rendering: optimizeLegibility;
+      font-variant-numeric: tabular-nums;
     }
-    .mono { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; letter-spacing: 0.03em; }
-    #bgCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    .mono { font-family: var(--font-mono); }
 
-    /* Topbar */
-    .topbar {
-      position: sticky; top: 0; z-index: 40;
-      backdrop-filter: blur(18px);
-      background: rgba(9, 9, 14, 0.86);
+    /* Shell Layout */
+    .app-shell { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+    /* Collapsible Left Sidebar */
+    .sidebar {
+      width: 224px; min-width: 224px; height: 100vh;
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      transition: width 0.18s ease, min-width 0.18s ease;
+      user-select: none; z-index: 20;
+    }
+    .sidebar.collapsed { width: 64px; min-width: 64px; }
+    .sb-head {
+      height: 50px; padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between;
       border-bottom: 1px solid var(--border);
-      padding: 10px 24px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
     .p-logo {
-      width: 28px; height: 28px; border-radius: 8px;
+      width: 28px; height: 28px; min-width: 28px; border-radius: 8px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border: 1px solid rgba(255,255,255,0.2);
       display: inline-flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 15px; color: #fff; position: relative;
+      font-family: var(--font-display); font-weight: 800; font-size: 14px; color: #fff; position: relative;
     }
-    .p-dot { position: absolute; right: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 999px; background: var(--ok); }
-    .nav-rail {
-      display: inline-flex; gap: 3px; padding: 4px; border-radius: 12px;
-      background: var(--surface-2); border: 1px solid var(--border);
+    .p-dot { position: absolute; right: 2px; bottom: 2px; width: 6px; height: 6px; border-radius: 999px; background: var(--ok); border: 1.5px solid var(--rail); }
+    .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: -0.02em; white-space: nowrap; }
+    .sidebar.collapsed .brand-name,
+    .sidebar.collapsed .sb-label,
+    .sidebar.collapsed .sb-badge,
+    .sidebar.collapsed .sb-foot-text,
+    .sidebar.collapsed .sb-section { display: none; }
+    .sidebar.collapsed .sb-head { justify-content: center; padding: 0 8px; }
+    .sidebar.collapsed .brand { display: none; }
+
+    .collapse-btn {
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-dim); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; transition: 0.14s;
     }
-    .tab-btn {
-      background: transparent; color: var(--muted); border: none;
-      padding: 6px 15px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.16s ease;
+    .collapse-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+
+    .sb-nav { flex: 1; overflow-y: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 3px; }
+    .sb-section {
+      font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); padding: 10px 10px 4px;
     }
-    .tab-btn:hover { color: var(--text); }
-    .tab-btn.active { color: var(--text); background: var(--surface-solid); box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
-    .controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    select, input, textarea, .ctl {
-      background: var(--surface-solid); color: var(--text);
-      border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-family: inherit;
+    .nav-item {
+      position: relative;
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-dim); font-family: var(--font-sans); font-size: 13px; font-weight: 500;
+      cursor: pointer; text-align: left; transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .nav-item:hover { background: var(--surface); color: var(--text); }
+    .nav-item.active {
+      background: var(--accent-soft); color: var(--text); font-weight: 600;
+      border-color: rgba(139, 92, 246, 0.28);
+    }
+    .nav-item svg { width: 16px; height: 16px; min-width: 16px; opacity: 0.85; }
+    .nav-item.active svg { color: var(--accent); opacity: 1; }
+    .sb-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .sb-badge {
+      font-family: var(--font-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim);
+    }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 9px 0; }
+    .sidebar.collapsed .nav-item:hover::after {
+      content: attr(data-tip); position: fixed; left: 72px;
+      background: #1b1b29; color: var(--text); border: 1px solid var(--border-strong);
+      padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      white-space: nowrap; z-index: 90; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    .sb-foot {
+      padding: 10px 8px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .user-chip {
+      display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); cursor: pointer;
+    }
+    .sidebar.collapsed .user-chip { justify-content: center; padding: 6px; }
+    .user-av {
+      width: 26px; height: 26px; min-width: 26px; border-radius: 999px;
+      background: var(--accent-soft); border: 1px solid var(--border-strong);
+      object-fit: cover; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: var(--accent);
+    }
+    .sb-foot-text { min-width: 0; flex: 1; }
+    .sb-foot-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sb-foot-ver { font-size: 10.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .upd-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--ok); display: none; }
+    .upd-dot.show { display: inline-block; }
+
+    /* Main Column */
+    .main-col { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      height: 50px; min-height: 50px; padding: 0 20px;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .tb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .tb-title { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; }
+    .tb-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .cmd-trigger {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer;
+    }
+    .cmd-trigger:hover { color: var(--text); border-color: var(--border-strong); }
+    .kbd {
+      font-family: var(--font-mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim);
+    }
+
+    .btn {
       display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 11px; border-radius: 7px; font-family: var(--font-sans); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none; white-space: nowrap; transition: 0.14s;
     }
-    .ctl, select { cursor: pointer; font-weight: 500; transition: border-color 0.15s ease; text-decoration: none; }
-    .ctl:hover, select:hover { border-color: var(--border-glow); }
-    .ctl.primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border-color: rgba(255,255,255,0.18); color: #fff; font-weight: 600;
-    }
-    .ctl.danger { border-color: rgba(251, 113, 133, 0.35); color: var(--danger); }
+    .btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+    .btn.active-pill { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 
-    .container { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 18px 24px 36px; }
+    input, select, textarea {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 10px; border-radius: 7px; font-family: var(--font-sans); font-size: 12.5px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+    /* Scroll Viewport */
+    .viewport { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 18px 22px 28px; }
+    .container { max-width: 1320px; margin: 0 auto; min-width: 0; }
     .tab-pane { display: none; }
-    .tab-pane.active { display: block; animation: rise 0.2s ease; }
-    @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .tab-pane.active { display: block; }
 
-    .bento {
+    /* Cards & Grids */
+    .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; transition: border-color 0.18s ease;
+      border-radius: 11px; padding: 16px 18px; margin-bottom: 14px; min-width: 0;
     }
-    .bento:hover { border-color: var(--border-glow); }
-    .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-    .card-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .card-title { font-family: var(--font-display); font-size: 14px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em; }
     .card-sub { font-size: 12px; color: var(--muted); }
-    .dot-tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); text-transform: uppercase; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
-    .heatmap-scroll { overflow-x: auto; }
-
-    /* Asymmetric 2:1 Hero Split */
-    .hero-split { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
-    @media (max-width: 920px) { .hero-split { grid-template-columns: 1fr; } }
-    .ribbon-bar { display: flex; height: 24px; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
-    .rb-seg { height: 100%; min-width: 3px; cursor: pointer; }
-    .rb-seg:hover { opacity: 0.85; }
-    .proj-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-    .proj-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; }
-    .proj-pill b { color: var(--accent); font-weight: 600; }
-
-    .sprint-card { display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 0; }
-    .sprint-timer { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin: 6px 0; }
-    .sprint-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-
-    /* Single KPI Strip (Home Only - Zero Duplicate Strip Elsewhere) */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-    @media (max-width: 880px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
-    .kpi-card { margin-bottom: 0; padding: 14px 16px; }
-    .kpi-head { display: flex; align-items: center; gap: 10px; }
-    .kpi-char { width: 38px; height: 38px; border-radius: 11px; padding: 1.5px; flex: 0 0 auto; background: linear-gradient(135deg, var(--accent), rgba(244, 114, 182, 0.7)); overflow: hidden; }
-    .kpi-char img { width: 100%; height: 100%; border-radius: 9.5px; object-fit: cover; display: block; background: #0d0a1a; }
-    .kpi-tag { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-    .kpi-char-name { font-size: 11px; font-weight: 600; color: var(--text); opacity: 0.9; }
-    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 9px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-    .kpi-val.accent { color: var(--accent); }
-    .kpi-val.gold { color: var(--gold); }
-    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; }
-    .prog-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 9px; overflow: hidden; }
-    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); border-radius: 999px; transition: width 0.3s ease; }
-
-    /* Worklog Feed & Git Repos */
-    .feed-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
-    .feed-row:last-child { border-bottom: none; }
-    .feed-time { color: var(--muted); font-size: 11px; min-width: 44px; padding-top: 2px; }
-    .feed-kind { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
-    .fk-commit { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
-    .fk-focus { background: rgba(167, 139, 250, 0.15); color: var(--accent); }
-    .fk-milestone { background: rgba(251, 191, 36, 0.15); color: var(--gold); }
-
-    /* Inline Report Summary Bar (Replaces Duplicate KPI Cards) */
-    .rep-strip {
-      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 10px;
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim);
     }
-    @media (max-width: 900px) { .rep-strip { grid-template-columns: repeat(2, 1fr); } }
-    .rep-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-    .rep-stat .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
-    .rep-stat .numv { font-size: 18px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
-    .rep-stat .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .badge.ok { color: var(--ok); background: var(--ok-soft); border-color: rgba(52,211,153,0.28); }
+    .badge.violet { color: #c4b5fd; background: var(--accent-soft); border-color: rgba(139,92,246,0.3); }
+    .badge.gold { color: var(--gold); background: var(--gold-soft); border-color: rgba(251,191,36,0.28); }
+    .badge.danger { color: var(--danger); background: var(--danger-soft); border-color: rgba(251,113,133,0.28); }
+    .badge.cyan { color: var(--cyan); background: var(--cyan-soft); border-color: rgba(56,189,248,0.28); }
 
-    /* Action Steps & EOD */
-    .step-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    @media (max-width: 760px) { .step-list { grid-template-columns: 1fr; } }
-    .step-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }
-    .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
-    .step-num { font-size: 10.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
-    .step-impact { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(251, 191, 36, 0.14); color: var(--gold); }
-    .step-title { font-size: 13.5px; font-weight: 700; margin-bottom: 3px; }
-    .step-detail { font-size: 12px; color: var(--muted); line-height: 1.45; }
-    .row-office td:first-child { border-left: 3px solid var(--accent); padding-left: 8px; }
-    .eod-box { width: 100%; min-height: 106px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; line-height: 1.5; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 1020px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 820px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
-    /* Mon-Fri Monthly Workweek Calendar (5 Columns) */
-    .cal-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-    .cal-hdr { text-align: center; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; padding-bottom: 4px; }
-    .cal-tile { min-height: 62px; border-radius: 10px; padding: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
-    .cal-tile:hover { border-color: var(--accent); }
-    .cal-tile.l0 { background: var(--l0); color: var(--muted); }
-    .cal-tile.l1 { background: var(--l1); color: var(--text); }
-    .cal-tile.l2 { background: var(--l2); color: #fff; }
-    .cal-tile.l3 { background: var(--l3); color: #fff; }
-    .cal-tile.l4 { background: var(--l4); color: #fff; }
-    .cal-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; }
-    .cal-hrs { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .cal-extra { font-size: 10px; opacity: 0.85; }
-    .strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); align-items: center; }
-    .pill { width: 24px; height: 24px; border-radius: 6px; font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--border); }
-    .pill.l0 { background: var(--l0); color: var(--muted); }
-    .pill.l1 { background: var(--l1); color: #fff; }
-    .pill.l2 { background: var(--l2); color: #fff; }
-    .pill.l3 { background: var(--l3); color: #fff; }
-    .pill.l4 { background: var(--l4); color: #fff; }
+    .kpi-card {
+      position: relative; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 14px 16px; min-width: 0;
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .kpi-label { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+    .kpi-val { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+    .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; gap: 6px; }
+    .pbar { height: 4px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .pbar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 
-    /* Google Notes */
-    .keep-wrap { max-width: 640px; margin: 4px auto 20px; }
-    .keep-composer { background: var(--surface); border: 1px solid var(--border-glow); border-radius: 16px; padding: 13px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.22); }
-    .keep-composer textarea { width: 100%; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-size: 14px; line-height: 1.5; min-height: 44px; padding: 0; font-family: inherit; }
-    .keep-hint { font-size: 11px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .swatch-row { display: inline-flex; align-items: center; gap: 6px; }
-    .c-dot { width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.25); cursor: pointer; }
-    .c-dot.active { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .notes-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    @media (max-width: 960px) { .notes-grid-3 { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 620px) { .notes-grid-3 { grid-template-columns: 1fr; } }
-    .note-card { cursor: pointer; margin-bottom: 0; min-height: 138px; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.14s ease; }
-    .note-card:hover { transform: translateY(-2px); }
-    .note-card.nc-violet { background: rgba(124, 58, 237, 0.13); border-color: rgba(167, 139, 250, 0.28); }
-    .note-card.nc-amber { background: rgba(245, 158, 11, 0.11); border-color: rgba(251, 191, 36, 0.28); }
-    .note-card.nc-rose { background: rgba(244, 63, 94, 0.11); border-color: rgba(251, 113, 133, 0.28); }
-    .note-card.nc-mint { background: rgba(16, 185, 129, 0.11); border-color: rgba(52, 211, 153, 0.28); }
-    .note-body { font-size: 13.5px; color: var(--text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-    .chk-row { display: flex; align-items: flex-start; gap: 7px; margin: 2px 0; }
-    .chk-row input { margin-top: 3px; padding: 0; width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
-    .chk-done { text-decoration: line-through; color: var(--muted); }
-    .note-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 11px; color: var(--muted); }
-    .note-act { background: transparent; border: none; color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
-    .note-act:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+    /* Optional Anime Studio Accents */
+    .anime-av { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-strong); display: none; }
+    body.theme-anime .anime-av { display: inline-block; }
+    .quote-strip {
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+      margin-top: 12px; cursor: pointer;
+    }
+    body.theme-anime .quote-strip { display: flex; }
+    .quote-av { width: 32px; height: 32px; border-radius: 999px; object-fit: cover; border: 1px solid var(--accent); }
 
-    /* Bottom Quote Strip */
-    .quote-footer { margin-top: 20px; padding: 12px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; cursor: pointer; }
-    .quote-left { display: flex; align-items: center; gap: 12px; }
-    .quote-avatar { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; border: 1.5px solid var(--accent); background: #0d0a1a; flex: 0 0 auto; }
-    .quote-txt { font-size: 12.5px; font-weight: 500; }
-    .quote-auth { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 1px; }
+    /* Context Hero */
+    .ctx-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      background: linear-gradient(90deg, rgba(139,92,246,0.09), rgba(56,189,248,0.04));
+      border: 1px solid var(--border); border-radius: 11px; padding: 12px 16px; margin-bottom: 14px;
+    }
+    .ctx-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .pulse-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--ok); box-shadow: 0 0 0 4px rgba(52,211,153,0.16); flex-shrink: 0; }
 
-    /* Charts, Tables, Modal & Helpers */
-    .donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-    .legend-list { flex: 1 1 210px; display: flex; flex-direction: column; gap: 7px; }
-    .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
-    .legend-left { display: flex; align-items: center; gap: 8px; }
-    .swatch { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
-    .timeline-bar { display: flex; height: 22px; border-radius: 8px; overflow: hidden; background: var(--bg); border: 1px solid var(--border); margin-bottom: 12px; }
-    .tl-seg { height: 100%; min-width: 2px; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 600; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tr.clickable { cursor: pointer; }
-    tr:hover td { background: var(--surface-2); }
-    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    .badge-ok { background: rgba(139, 92, 246, 0.14); color: var(--accent); border: 1px solid var(--border-glow); }
-    .badge-cat { background: rgba(139, 92, 246, 0.14); color: var(--accent); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
-    .pulse-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; animation: pulse 2s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    /* Interactive Horizontal Day Timeline */
+    .day-track-wrap { margin-top: 4px; }
+    .day-track {
+      display: flex; height: 28px; border-radius: 7px; overflow: hidden;
+      background: var(--surface-2); border: 1px solid var(--border); cursor: pointer;
+    }
+    .dt-seg { height: 100%; min-width: 2px; transition: filter 0.12s; position: relative; }
+    .dt-seg:hover { filter: brightness(1.22); }
+    .dt-axis { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+    .dt-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-dim); margin-top: 8px; }
+    .dt-swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+    /* Lists & Rows */
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); min-width: 0;
+    }
+    .list-row:last-child { border-bottom: none; }
+    .list-main { min-width: 0; flex: 1; }
+    .list-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-row { display: grid; grid-template-columns: 150px 1fr 78px; align-items: center; gap: 10px; padding: 5px 0; font-size: 12.5px; }
+    .bar-track { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+
+    /* Month Grid (Mon-Fri) */
+    .cal-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+    .cal-hdr { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-align: center; padding-bottom: 3px; }
+    .cal-cell {
+      border-radius: 8px; padding: 7px 6px; min-height: 54px;
+      background: var(--surface-2); border: 1px solid rgba(255,255,255,0.05);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .cal-cell.lvl-1 { background: rgba(109, 40, 217, 0.24); }
+    .cal-cell.lvl-2 { background: rgba(109, 40, 217, 0.44); }
+    .cal-cell.lvl-3 { background: rgba(139, 92, 246, 0.65); }
+    .cal-cell.lvl-4 { background: rgba(167, 139, 250, 0.85); color: #09090e; }
+    .cal-cell.is-today { border-color: var(--text); }
+    .cal-empty { min-height: 54px; opacity: 0.14; border-radius: 8px; background: var(--surface-2); }
+
+    /* GitHub Calendar */
+    .gh-heat { display: flex; gap: 3px; overflow-x: auto; padding: 4px 0; }
+    .gh-week { display: flex; flex-direction: column; gap: 3px; }
+    .gh-day { width: 11px; height: 11px; border-radius: 2px; background: var(--l0); }
+    .gh-day.g1 { background: #1e3a2f; }
+    .gh-day.g2 { background: #047857; }
+    .gh-day.g3 { background: #10b981; }
+    .gh-day.g4 { background: #6ee7b7; }
+
+    /* Repo Cards / Table */
+    .repo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 900px) { .repo-grid { grid-template-columns: 1fr; } }
+    .repo-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+      transition: border-color 0.14s;
+    }
+    .repo-card:hover { border-color: var(--border-strong); }
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+    /* Report Stat Strip */
+    .rep-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 900px) { .rep-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .rep-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
+    .rep-stat .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .rep-stat .v { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+    /* Notes */
+    .keep-wrap { max-width: 680px; margin: 0 auto 16px; }
+    .keep-box { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px 14px; }
+    .keep-box textarea { width: 100%; border: none; background: transparent; padding: 0; resize: none; font-size: 13.5px; line-height: 1.5; }
+    .keep-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .swatches { display: flex; gap: 6px; align-items: center; }
+    .swatch { width: 15px; height: 15px; border-radius: 999px; cursor: pointer; border: 2px solid transparent; }
+    .swatch.active { border-color: #fff; transform: scale(1.1); }
+    .notes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 960px) { .notes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .notes-grid { grid-template-columns: 1fr; } }
+    .note-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 13px 14px;
+      cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 105px;
+    }
+    .note-card:hover { border-color: var(--border-strong); }
+    .note-card.c-violet { background: rgba(109, 40, 217, 0.14); border-color: rgba(139, 92, 246, 0.35); }
+    .note-card.c-amber { background: rgba(217, 119, 6, 0.14); border-color: rgba(251, 191, 36, 0.35); }
+    .note-card.c-rose { background: rgba(225, 29, 72, 0.14); border-color: rgba(251, 113, 133, 0.35); }
+    .note-card.c-mint { background: rgba(5, 150, 105, 0.14); border-color: rgba(52, 211, 153, 0.35); }
+    .note-body { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+
+    /* Forms & Modals */
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(5, 4, 10, 0.72); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 20px; }
-    .modal-backdrop.open { display: flex; }
-    .modal-box { width: 100%; max-width: 620px; background: var(--surface-solid); border: 1px solid var(--border-glow); border-radius: 18px; padding: 20px 22px; box-shadow: 0 24px 64px rgba(0,0,0,0.65); }
-    .tooltip { position: fixed; pointer-events: none; z-index: 100; background: rgba(14,14,20,0.96); color: #fafafa; border: 1px solid var(--border-glow); border-radius: 10px; padding: 8px 11px; font-size: 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.55); display: none; max-width: 260px; }
-    .bar-hover:hover { opacity: 0.85; cursor: pointer; }
+    .field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(5, 5, 10, 0.72); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .cmd-list { max-height: 300px; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .cmd-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13px;
+    }
+    .cmd-item:hover { background: var(--surface-2); }
   </style>
 </head>
 <body>
-  <canvas id="bgCanvas"></canvas>
-  <div class="topbar">
-    <div class="brand">
-      <span class="p-logo">P<span class="p-dot"></span></span>
-      <span>Upskill</span>
-      <span id="verPill" class="badge mono badge-ok">v2.1.0</span>
-      <span id="liveBadge" class="badge badge-ok"><span class="pulse-dot"></span><span id="liveTxt">Live</span></span>
-    </div>
-    <div class="nav-rail">
-      <button class="tab-btn active" data-tab="home">Home</button>
-      <button class="tab-btn" data-tab="report">Daily Report</button>
-      <button class="tab-btn" data-tab="notebook">Notebook</button>
-      <button class="tab-btn" data-tab="settings">Settings</button>
-    </div>
-    <div class="controls">
-      <button class="ctl primary" id="topUpdateBtn" style="display:none;"></button>
-      <button class="ctl" id="refreshBtn">Refresh</button>
+  <div class="app-shell">
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sb-head">
+        <div class="brand">
+          <div class="p-logo">P<span class="p-dot"></span></div>
+          <span class="brand-name">Upskill</span>
+        </div>
+        <button class="collapse-btn" id="sbToggleBtn" title="Collapse sidebar (Ctrl+B)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+
+      <nav class="sb-nav">
+        <div class="sb-section">Workspace</div>
+        <button class="nav-item active" data-tab="home" data-tip="Home" onclick="switchTab('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span class="sb-label">Home</span>
+        </button>
+        <button class="nav-item" data-tab="report" data-tip="Timeline & Audit" onclick="switchTab('report')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span class="sb-label">Timeline &amp; Audit</span>
+        </button>
+        <button class="nav-item" data-tab="github" data-tip="GitHub Studio" onclick="switchTab('github')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 19.5 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 4.68 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 8.68 18.1V22"/></svg>
+          <span class="sb-label">GitHub Studio</span>
+          <span class="sb-badge" id="sbGhBadge">0</span>
+        </button>
+
+        <div class="sb-section">Delivery</div>
+        <button class="nav-item" data-tab="projects" data-tip="Projects & Export" onclick="switchTab('projects')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+          <span class="sb-label">Projects &amp; Export</span>
+        </button>
+        <button class="nav-item" data-tab="notebook" data-tip="Notebook" onclick="switchTab('notebook')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="sb-label">Notebook</span>
+          <span class="sb-badge" id="sbNoteBadge">0</span>
+        </button>
+      </nav>
+
+      <div class="sb-foot">
+        <button class="nav-item" data-tab="settings" data-tip="Settings" onclick="switchTab('settings')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sb-label">Settings</span>
+          <span class="upd-dot" id="sbUpdDot" title="Update ready"></span>
+        </button>
+        <div class="user-chip" onclick="switchTab('github')" title="Open GitHub Studio">
+          <img id="sbAvatarImg" class="user-av" style="display:none;" alt="GH" />
+          <div id="sbAvatarInit" class="user-av">PJ</div>
+          <div class="sb-foot-text">
+            <div class="sb-foot-name" id="sbUser">pratik-jetani-blobstation</div>
+            <div class="sb-foot-ver"><span class="mono" id="sbVer">v3.0.0</span> · <span id="sbGhMode">Public</span></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="tb-left">
+          <div class="tb-title" id="pageTitle">Home Command Center</div>
+          <span class="badge ok" id="liveBadge">Live · --:--</span>
+        </div>
+        <div class="tb-right">
+          <button class="cmd-trigger" onclick="openCmdPalette()">
+            <span>Quick actions...</span>
+            <span class="kbd">Ctrl+K</span>
+          </button>
+          <button class="btn sm" id="topSprintBtn" onclick="toggleQuickSprint()">Start 50m Sprint</button>
+          <button class="btn sm" onclick="openOfflineModal('')">+ Offline</button>
+          <button class="btn sm" id="syncBtn" onclick="manualRefresh()">Sync</button>
+        </div>
+      </header>
+
+      <main class="viewport">
+        <div class="container">
+          <!-- TAB 1: HOME -->
+          <div id="tab-home" class="tab-pane active">
+            <div class="ctx-banner">
+              <div class="ctx-main">
+                <span class="pulse-dot"></span>
+                <div>
+                  <div style="font-weight:600;font-size:13.5px;" id="ctxTitle">Tracking live workspace...</div>
+                  <div class="card-sub" id="ctxSub">Quiet background mode · Zero interruptions</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn sm" onclick="copyEodStandup()">Copy EOD Standup</button>
+                <button class="btn sm primary" onclick="startSprintPrompt(50)">Focus 50m</button>
+              </div>
+            </div>
+
+            <div class="grid-4">
+              <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Focus Today</span><img class="anime-av" src="/assets/char-luffy.jpg" alt="" /></div>
+                <div class="kpi-val" style="color:var(--accent);" id="kActive">0m</div>
+                <div class="pbar"><span id="kActiveBar" style="width:0%;"></span></div>
+                <div class="kpi-foot"><span id="kGoalTxt">Goal 8h</span><span class="mono" id="kGoalPct">0%</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Workweek Streak</span><img class="anime-av" src="/assets/char-gojo.jpg" alt="" /></div>
+                <div class="kpi-val" id="kStreak">0 days</div>
+                <div class="kpi-foot"><span id="kBestStreak">Best 0d</span><span>Mon–Fri goal</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Git &amp; GitHub Output</span><img class="anime-av" src="/assets/char-hinata.jpg" alt="" /></div>
+                <div class="kpi-val" style="color:var(--gold);" id="kGit">0 / 0</div>
+                <div class="kpi-foot"><span id="kGitRepo">Scanning repos...</span><span id="kGitExtra">0 dirty</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-label">Flow Efficiency</span><img class="anime-av" src="/assets/char-naruto.jpg" alt="" /></div>
+                <div class="kpi-val" style="color:var(--ok);" id="kFlow">0%</div>
+                <div class="kpi-foot"><span id="kFlowSub">0m deep work</span><span id="kInputSub">0 keys</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Interactive Day Timeline <span class="badge">08:00 – 21:00</span></h2>
+                  <div class="card-sub">Click the timeline bar anytime to log an offline meeting, break, or client work block</div>
+                </div>
+                <span class="badge violet" id="flowHealthBadge">Flow Healthy</span>
+              </div>
+              <div class="day-track-wrap">
+                <div class="day-track" id="homeDayTrack" onclick="openOfflineModal('')"></div>
+                <div class="dt-axis"><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>21:00</span></div>
+                <div class="dt-legend">
+                  <span><i class="dt-swatch" style="background:var(--accent);"></i>Deep Coding</span>
+                  <span><i class="dt-swatch" style="background:var(--cyan);"></i>Docs &amp; Review</span>
+                  <span><i class="dt-swatch" style="background:var(--gold);"></i>Meetings</span>
+                  <span><i class="dt-swatch" style="background:var(--danger);"></i>Distraction</span>
+                  <span><i class="dt-swatch" style="background:var(--ok);"></i>Offline Logged</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">Today's Shipping Feed</h2>
+                  <span class="card-sub">Commits, sprints &amp; milestones</span>
+                </div>
+                <div id="homeFeedList"></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">Top Applications Today</h2>
+                  <span class="card-sub" id="homeTopAppSub">Active windows</span>
+                </div>
+                <div id="homeAppsBars"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Monthly Workweek (Mon–Fri) <span class="badge violet" id="weekendPill">Weekend +Extra: 0m</span></h2>
+                  <div class="card-sub">Streak counts Mon–Fri workdays; Saturday &amp; Sunday remain bonus</div>
+                </div>
+                <select id="monthSelect"></select>
+              </div>
+              <div id="monthCalGrid"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: TIMELINE & AUDIT -->
+          <div id="tab-report" class="tab-pane">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Full-Day Time &amp; Waste Audit</h2>
+                  <div class="card-sub">9 AM – 8 PM Office Window vs Outside Hours + deterministic improvement plan</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <select id="repDateSelect"></select>
+                  <button class="btn sm primary" onclick="copyEodStandup()">Copy EOD Standup</button>
+                </div>
+              </div>
+              <div class="rep-strip" id="repInlineStrip"></div>
+              <div class="day-track" id="repDayTrack" onclick="openOfflineModal('')"></div>
+              <div class="dt-axis"><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>21:00</span></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">Office (9–8) vs Outside Split</h2>
+                  <span class="card-sub">Deep work vs waste ratio</span>
+                </div>
+                <div id="repWindowsBreakdown"></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">Top Leaks &amp; Actionable Fixes</h2>
+                  <span class="card-sub">Where focus leaked today</span>
+                </div>
+                <div id="repCoachingList"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Chronological Session Log</h2>
+                <span class="card-sub">Includes local commits &amp; offline blocks</span>
+              </div>
+              <div id="repTimelineList"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: GITHUB STUDIO -->
+          <div id="tab-github" class="tab-pane">
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <img id="ghProfileAv" class="user-av" style="width:42px;height:42px;min-width:42px;display:none;" alt="" />
+                  <div>
+                    <h2 class="card-title" id="ghHeadTitle">GitHub Studio — pratik-jetani-blobstation <span class="badge" id="ghModeBadge">Public Mode</span></h2>
+                    <div class="card-sub" id="ghHeadSub">Syncs public, private, assigned/collaborator &amp; organization repos</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn sm" onclick="switchTab('settings')">Configure Token</button>
+                  <button class="btn sm primary" id="ghSyncBtn" onclick="syncGitHubNow()">Sync GitHub</button>
+                </div>
+              </div>
+              <div class="grid-4" style="margin-bottom:0;" id="ghStatsRow"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">GitHub Contributions &amp; Repo-to-Time Correlation</h2>
+                  <div class="card-sub" id="ghCalSub">Connect a GitHub PAT in Settings to include private/org commits in the full 365-day graph</div>
+                </div>
+                <span class="badge ok" id="ghStreakBadge">0d GH streak</span>
+              </div>
+              <div class="gh-heat" id="ghHeatGrid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Accessible Repositories <span class="badge" id="ghRepoCountBadge">0</span></h2>
+                <input type="text" id="ghSearchInput" placeholder="Search repo, org, or branch..." style="width:240px;" oninput="renderGitHubTab()" />
+              </div>
+              <div class="pill-bar" id="ghFilterPills"></div>
+              <div class="repo-grid" id="ghRepoGrid"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">Pull Requests Radar</h2>
+                  <span class="card-sub">Open, authored &amp; involved PRs</span>
+                </div>
+                <div id="ghPrList"></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">GitHub Actions &amp; CI Runs</h2>
+                  <span class="card-sub">Recent workflow builds across top repos</span>
+                </div>
+                <div id="ghActionsList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: PROJECTS & EXPORT -->
+          <div id="tab-projects" class="tab-pane">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 class="card-title">Project &amp; Repo Time Attribution</h2>
+                    <div class="card-sub">Matched automatically via active window rules + Git workspaces</div>
+                  </div>
+                  <a class="btn sm" href="/api/export.csv" download="upskill-timesheet.csv">Export CSV</a>
+                </div>
+                <div id="projSummaryList"></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 class="card-title">Weekly Developer Scorecard</h2>
+                    <div class="card-sub">Ready to paste into Slack, Teams, or PR updates</div>
+                  </div>
+                  <button class="btn sm primary" onclick="copyWrappedCard()">Copy Markdown Card</button>
+                </div>
+                <div id="wrappedCardView"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Auto-Tagging Project Rules</h2>
+                  <div class="card-sub">Any window title, app, or repo containing the keyword pattern is grouped into the project</div>
+                </div>
+                <button class="btn sm" onclick="addProjectRuleRow()">+ Add Rule</button>
+              </div>
+              <div id="rulesEditorList"></div>
+              <div style="margin-top:12px;"><button class="btn sm primary" onclick="saveProjectRules()">Save Project Rules</button></div>
+            </div>
+          </div>
+
+          <!-- TAB 5: NOTEBOOK -->
+          <div id="tab-notebook" class="tab-pane">
+            <div class="keep-wrap">
+              <div class="keep-box">
+                <textarea id="keepInput" rows="2" placeholder="Take a note... (Enter to save · Shift+Enter for new line · use [ ] for checklist)"></textarea>
+                <div class="keep-foot">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <div class="swatches" id="keepSwatches">
+                      <span class="swatch active" data-color="default" style="background:#1c1c28;" title="Default"></span>
+                      <span class="swatch" data-color="violet" style="background:#6d28d9;" title="Violet"></span>
+                      <span class="swatch" data-color="amber" style="background:#d97706;" title="Amber"></span>
+                      <span class="swatch" data-color="rose" style="background:#e11d48;" title="Rose"></span>
+                      <span class="swatch" data-color="mint" style="background:#059669;" title="Mint"></span>
+                    </div>
+                    <input type="text" id="keepTagInput" list="repoTagList" placeholder="#repo tag (optional)" style="padding:4px 8px;font-size:11.5px;width:155px;" />
+                    <datalist id="repoTagList"></datalist>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn sm active-pill" id="nbShowActive" onclick="setNbFilter(false)">Notes</button>
+                    <button class="btn sm" id="nbShowArch" onclick="setNbFilter(true)">Archived</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="notes-grid" id="notesGrid"></div>
+          </div>
+
+          <!-- TAB 6: SETTINGS -->
+          <div id="tab-settings" class="tab-pane">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">GitHub Studio Connection <span class="badge" id="cfgGhStatusBadge">Not Authenticated</span></h2>
+                  <div class="card-sub">Required only for Private, Collaborator/Assigned, and Organization repos (plus full 365-day GraphQL calendar)</div>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>GitHub Username</label>
+                  <input type="text" id="cfgGhUser" placeholder="pratik-jetani-blobstation" />
+                </div>
+                <div class="field">
+                  <label>Personal Access Token (Encrypted locally with Windows DPAPI)</label>
+                  <input type="password" id="cfgGhToken" placeholder="ghp_... (leave blank to keep existing, or type new)" />
+                </div>
+              </div>
+              <div class="card-sub" style="margin-top:8px;">
+                How to get one: open <span class="mono">github.com/settings/tokens/new</span> &rarr; check <strong>repo</strong> + <strong>read:user</strong> + <strong>workflow</strong> &rarr; paste above.
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button class="btn sm primary" onclick="saveGitHubToken()">Save Token &amp; Sync</button>
+                <button class="btn sm" onclick="clearGitHubToken()">Remove Token (Public Only)</button>
+                <span class="card-sub" id="ghTokenMsg" style="align-self:center;color:var(--ok);"></span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Workspace, Quiet Mode &amp; Theme</h2>
+                  <div class="card-sub">Configured for non-distracting background execution</div>
+                </div>
+                <span class="card-sub" id="saveMsg" style="color:var(--ok);"></span>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label>Daily Goal (hours)</label><input type="number" id="cfgGoal" step="0.5" min="0.5" max="24" /></div>
+                <div class="field"><label>Idle Timeout (seconds)</label><input type="number" id="cfgIdle" step="30" min="30" max="3600" /></div>
+                <div class="field"><label>Daily Distraction Budget (min)</label><input type="number" id="cfgDistLimit" min="5" max="240" /></div>
+                <div class="field">
+                  <label>Theme Preset</label>
+                  <select id="cfgUiTheme">
+                    <option value="obsidian-pro">Obsidian Studio Pro (Default)</option>
+                    <option value="anime-studio">Anime Studio (Chibi &amp; Quotes)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Accent Palette</label>
+                  <select id="cfgAccent">
+                    <option value="anime-gear5">Studio Violet</option>
+                    <option value="nothing-mono">Crimson Mono</option>
+                    <option value="onepiece-ocean">Ocean Cyan</option>
+                    <option value="github-green">Emerald Studio</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label>Extra Local Git Scan Folders (one path per line)</label>
+                <textarea id="cfgGitRoots" rows="2" placeholder="D:\projects&#10;C:\work"></textarea>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:12.5px;">
+                <label><input type="checkbox" id="cfgQuiet" /> Quiet Background Mode (no popups, no taskbar flashes)</label>
+                <label><input type="checkbox" id="cfgWorkdays" /> Mon–Fri streak only (exclude Sat/Sun)</label>
+                <label><input type="checkbox" id="cfgClicks" /> Count clicks (Raw Input)</label>
+                <label><input type="checkbox" id="cfgKeys" /> Count keystrokes (Raw Input)</label>
+                <label><input type="checkbox" id="cfgAutoUpd" /> Auto-check updates silently</label>
+                <label><input type="checkbox" id="cfgAutostart" /> Start minimized with Windows</label>
+              </div>
+              <div style="margin-top:14px;">
+                <button class="btn primary" id="saveCfgBtn">Save Preferences</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Software Updates <span class="badge mono" id="verTag">v3.0.0</span></h2>
+                  <div class="card-sub" id="updStatus">Automatic asset parser active</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn sm" id="chkUpdBtn">Check for Updates</button>
+                  <button class="btn sm primary" id="instUpdBtn" style="display:none;">Install Update &amp; Restart</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Anime Quote Strip (shown only when Theme = Anime Studio) -->
+          <div id="quoteStrip" class="quote-strip" onclick="nextQuoteDock()" title="Click for next quote">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img id="quoteAvatar" class="quote-av" src="/assets/char-luffy.jpg" alt="" />
+              <div>
+                <div style="font-size:12.5px;font-weight:600;" id="quoteText">"If you don't take risks, you can't create a future!"</div>
+                <div class="card-sub" id="quoteAuthor">Monkey D. Luffy · One Piece</div>
+              </div>
+            </div>
+            <span class="card-sub mono">NEXT &rarr;</span>
+          </div>
+        </div>
+      </main>
     </div>
   </div>
 
-  <div class="container">
-    <!-- HOME -->
-    <div id="tab-home" class="tab-pane active">
-      <div class="hero-split">
-        <div class="bento" style="margin-bottom:0;">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Today's Live Ribbon <span class="dot-tag mono">09:00 → NOW</span></h2>
-              <div class="card-sub">Purple = Focus · Cyan = Research · Indigo = Calls · Rose = Distraction · Slate = Idle</div>
-            </div>
-            <span class="card-sub mono" id="heroBootInfo">Boot --:--</span>
-          </div>
-          <div id="home-ribbon" class="ribbon-bar"></div>
-          <div id="home-projects" class="proj-pills"></div>
-        </div>
-
-        <div class="bento sprint-card">
-          <div>
-            <div class="card-head" style="margin-bottom:6px;">
-              <h2 class="card-title">Active Pulse</h2>
-              <span class="badge-cat" id="liveCatTag">Ready</span>
-            </div>
-            <div style="font-size:13px;font-weight:600;" id="liveNowTitle">Tracking active workspace</div>
-            <div class="sprint-timer mono" id="sprintClock">Core 10–7</div>
-          </div>
-          <div class="sprint-pills" id="sprintControls">
-            <button class="ctl" onclick="startSprintUI(25)">25m Sprint</button>
-            <button class="ctl primary" onclick="startSprintUI(50)">50m Sprint</button>
-            <button class="ctl" onclick="startSprintUI(90)">90m Deep</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Single Non-Duplicate KPI Strip -->
-      <div id="home-kpis" class="kpi-grid"></div>
-
-      <!-- Worklog Chronological Feed & Git Activity -->
-      <div class="grid-2">
-        <div class="bento">
-          <div class="card-head">
-            <h2 class="card-title">Today's Worklog <span class="dot-tag mono">TIMELINE</span></h2>
-            <span class="card-sub">Commits, Focus Sprints &amp; Deep Work</span>
-          </div>
-          <div id="home-worklog" style="max-height:240px;overflow:auto;"></div>
-        </div>
-        <div class="bento">
-          <div class="card-head">
-            <h2 class="card-title">Git Repositories &amp; Pushes <span class="dot-tag mono" id="gitScanTag">LOCAL</span></h2>
-            <button class="ctl" id="scanGitBtn" style="padding:4px 10px;font-size:11.5px;">Scan Repos</button>
-          </div>
-          <div id="home-git" style="max-height:240px;overflow:auto;"></div>
-        </div>
-      </div>
-
-      <!-- Mon-Fri Monthly Workweek Graph (Sat/Sun Shown Strictly as Extra Outside Streak) -->
-      <div class="bento">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Monthly Workweek (Mon–Fri) <span class="dot-tag mono" id="calTag">MONTH</span></h2>
-            <div class="card-sub">Mon–Fri counts toward streak goal · Sat &amp; Sun logged as optional +Extra</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span id="weekendExtraBadge" class="badge badge-ok" style="display:none;"></span>
-            <select id="monthSelect"></select>
-          </div>
-        </div>
-        <div id="home-cal"></div>
-      </div>
-
-      <div class="grid-2">
-        <div class="bento">
-          <div class="card-head">
-            <h2 class="card-title">14-Day Trend <span class="dot-tag mono">ACTIVE + EXTRA</span></h2>
-            <span class="card-sub">Gold = beyond daily target</span>
-          </div>
-          <div id="home-bar"></div>
-        </div>
-        <div class="bento">
-          <div class="card-head">
-            <h2 class="card-title">True Category Share <span class="dot-tag mono">SMART</span></h2>
-            <span class="card-sub" id="home-cat-sub">Today</span>
-          </div>
-          <div id="home-donut"></div>
-        </div>
-      </div>
-
-      <div class="bento">
-        <div class="card-head">
-          <h2 class="card-title">52-Week Activity <span class="dot-tag mono" id="gh-sub">STREAK GRID</span></h2>
-          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
-            Less
-            <span class="pill l0" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l1" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l2" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l3" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l4" style="width:11px;height:11px;cursor:default;"></span>
-            More
-          </div>
-        </div>
-        <div id="gh-heatmap" class="heatmap-scroll"></div>
-      </div>
-
-      <div class="bento" id="daySection">
-        <div class="card-head">
-          <h2 class="card-title">Day Inspector <span class="dot-tag mono" id="dayMetaTag">BOOT → END</span></h2>
-          <div style="display:flex;align-items:center;gap:7px;">
-            <button class="ctl" id="prevDayBtn">←</button>
-            <select id="daySelect"></select>
-            <button class="ctl" id="nextDayBtn">→</button>
-          </div>
-        </div>
-        <div id="day-timeline-bar"></div>
-        <div class="grid-2" style="margin-top:12px;">
-          <div>
-            <div class="card-head"><h3 class="card-title" style="font-size:13px;">Hourly Activity</h3><span class="card-sub">00:00 → 23:00</span></div>
-            <div id="day-hourly-bar"></div>
-          </div>
-          <div>
-            <div class="card-head"><h3 class="card-title" style="font-size:13px;">Apps Breakdown</h3><span class="card-sub">Click row to filter tabs</span></div>
-            <div id="day-apps-table" style="max-height:220px;overflow:auto;"></div>
-          </div>
-        </div>
-        <div style="margin-top:14px;">
-          <div class="card-head">
-            <h3 class="card-title" style="font-size:13px;">Screens &amp; Browser Tabs</h3>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <span id="appFilterChip" class="badge-cat" style="display:none;cursor:pointer;"></span>
-              <input type="search" id="tabSearch" placeholder="Filter tabs or apps..." style="min-width:190px;" />
-            </div>
-          </div>
-          <div id="day-tabs-table" style="max-height:260px;overflow:auto;"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- DAILY REPORT (100% Inline, No Duplicate KPI Cards, No Open-HTML Redirect) -->
-    <div id="tab-report" class="tab-pane">
-      <div class="bento">
-        <div class="card-head" style="margin-bottom:6px;">
-          <div>
-            <h2 class="card-title">Inline Daily Report <span class="dot-tag mono">OFFICE 09:00–20:00 · CORE 10–7</span></h2>
-            <div class="card-sub" id="repSubLine">Boot → Shutdown time breakdown, Git commits, waste &amp; action steps</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <div class="nav-rail">
-              <button class="tab-btn active" id="repModeDay" onclick="setRepMode('day')">Day</button>
-              <button class="tab-btn" id="repModeWeek" onclick="setRepMode('week')">7-Day Week</button>
-            </div>
-            <button class="ctl" id="repPrevBtn">←</button>
-            <select id="repDaySelect"></select>
-            <button class="ctl" id="repNextBtn">→</button>
-          </div>
-        </div>
-        <div id="rep-inline-strip" class="rep-strip"></div>
-      </div>
-
-      <div id="rep-day-pane">
-        <div class="grid-2">
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">End-of-Day Standup Summary <span class="dot-tag mono">1-CLICK COPY</span></h2>
-              <button class="ctl primary" id="copyEodBtn">Copy Summary</button>
-            </div>
-            <textarea id="eodText" class="eod-box"></textarea>
-            <div class="card-sub" id="eodCopyMsg" style="margin-top:6px;color:var(--ok);"></div>
-          </div>
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">Projects &amp; Repos Worked <span class="dot-tag mono">AUTO-PARSED</span></h2>
-              <span class="card-sub">From IDEs, terminals &amp; Git repos</span>
-            </div>
-            <div id="rep-projects" style="max-height:150px;overflow:auto;"></div>
-          </div>
-        </div>
-
-        <div class="bento">
-          <div class="card-head">
-            <h2 class="card-title">How to Do Better Today <span class="dot-tag mono">ACTION PLAN</span></h2>
-            <span class="card-sub">Concrete adjustments from today's telemetry</span>
-          </div>
-          <div id="rep-steps" class="step-list"></div>
-        </div>
-
-        <div class="grid-2">
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">Time Wasted &amp; Idle Gaps <span class="dot-tag mono">IMPROVABLE</span></h2>
-              <span class="card-sub">Distractions &amp; &ge;5m office idle blocks</span>
-            </div>
-            <div id="rep-waste-table" style="max-height:320px;overflow:auto;"></div>
-          </div>
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">Hourly Schedule Breakdown <span class="dot-tag mono">BOOT → END</span></h2>
-              <span class="card-sub">Office 9–8 highlighted</span>
-            </div>
-            <div id="rep-hour-table" style="max-height:320px;overflow:auto;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div id="rep-week-pane" style="display:none;">
-        <div class="grid-2">
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">24-Hour Peak Productivity Pattern <span class="dot-tag mono">7-DAY ROLLUP</span></h2>
-              <span class="card-sub" id="wkPeakSub">Peak Hour</span>
-            </div>
-            <div id="wk-hour-chart"></div>
-          </div>
-          <div class="bento">
-            <div class="card-head">
-              <h2 class="card-title">Top Weekly Projects <span class="dot-tag mono">7 DAYS</span></h2>
-              <span class="card-sub" id="wkMetaSub">Weekly totals</span>
-            </div>
-            <div id="wk-projects"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- NOTEBOOK -->
-    <div id="tab-notebook" class="tab-pane">
-      <div class="keep-wrap">
-        <div class="keep-composer">
-          <textarea id="keepInput" rows="2" placeholder="Take a note... (Use '- [ ] task' for checklists)"></textarea>
-          <div class="keep-hint">
-            <span>Press <b>Enter</b> to save instantly · <b>Shift + Enter</b> for new line</span>
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div class="swatch-row" id="keepSwatches">
-                <span class="c-dot active" data-color="default" style="background:#171722;" title="Default"></span>
-                <span class="c-dot" data-color="violet" style="background:#6d28d9;" title="Violet"></span>
-                <span class="c-dot" data-color="amber" style="background:#d97706;" title="Amber"></span>
-                <span class="c-dot" data-color="rose" style="background:#e11d48;" title="Rose"></span>
-                <span class="c-dot" data-color="mint" style="background:#059669;" title="Mint"></span>
-              </div>
-              <div class="nav-rail" style="padding:2px;">
-                <button class="tab-btn active" id="nbShowActive" onclick="setNbFilter(false)" style="padding:3px 10px;font-size:11.5px;">Notes</button>
-                <button class="tab-btn" id="nbShowArch" onclick="setNbFilter(true)" style="padding:3px 10px;font-size:11.5px;">Archived</button>
-              </div>
-              <span id="keepSaveState" style="color:var(--ok);"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div id="notesGrid" class="notes-grid-3"></div>
-    </div>
-
-    <!-- SETTINGS -->
-    <div id="tab-settings" class="tab-pane">
-      <div class="bento">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Preferences &amp; Git Worklog <span class="dot-tag mono">CONFIG</span></h2>
-            <div class="card-sub">100% local · Native Desktop Dark UI · Raw Input tracking</div>
-          </div>
-          <span id="saveMsg" class="card-sub" style="color:var(--ok);"></span>
-        </div>
-        <div class="form-grid">
-          <div class="field"><label>Daily Goal (hours)</label><input type="number" id="cfgGoal" step="0.5" min="0.5" max="24" /></div>
-          <div class="field"><label>Idle Timeout (sec)</label><input type="number" id="cfgIdle" step="30" min="30" max="3600" /></div>
-          <div class="field"><label>Distraction Nudge After (min)</label><input type="number" id="cfgNudgeMin" min="3" max="60" /></div>
-          <div class="field">
-            <label>Studio Color Accent</label>
-            <select id="cfgTheme">
-              <option value="anime-gear5">Studio Violet</option>
-              <option value="nothing-mono">Nothing Crimson</option>
-              <option value="onepiece-ocean">Grand Line Cyan</option>
-              <option value="github-green">Emerald Studio</option>
-            </select>
-          </div>
-        </div>
-        <div class="field" style="margin-top:12px;">
-          <label>Extra Git Repo Folders (one path per line, optional)</label>
-          <textarea id="cfgGitRoots" rows="2" placeholder="e.g. D:\projects&#10;C:\Users\You\work"></textarea>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:12.5px;">
-          <label><input type="checkbox" id="cfgWorkdays" /> Mon–Fri streak (exclude Sat/Sun from goal)</label>
-          <label><input type="checkbox" id="cfgNudge" /> Gentle distraction nudge inside 10–7</label>
-          <label><input type="checkbox" id="cfgFx" /> Ambient background motes</label>
-          <label><input type="checkbox" id="cfgClicks" /> Count clicks (Raw Input)</label>
-          <label><input type="checkbox" id="cfgKeys" /> Count keystrokes (Raw Input)</label>
-          <label><input type="checkbox" id="cfgAutoUpd" /> Auto-check updates</label>
-          <label><input type="checkbox" id="cfgAutostart" /> Start with Windows</label>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
-          <button class="ctl primary" id="saveCfgBtn">Save Settings</button>
-          <a class="ctl" href="/api/export.csv" download="upskill-export.csv">Export CSV</a>
-        </div>
-      </div>
-
-      <div class="bento">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Software Updates <span class="dot-tag mono" id="verTag">v2.1.0</span></h2>
-            <div class="card-sub" id="updStatus">Checks GitHub Releases automatically</div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="ctl" id="chkUpdBtn">Check for Updates</button>
-            <button class="ctl primary" id="instUpdBtn" style="display:none;">Install Update &amp; Restart</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Studio Quote Strip -->
-    <div id="quoteFooter" class="quote-footer" onclick="nextQuoteDock()" title="Click for next quote">
-      <div class="quote-left">
-        <img id="quoteAvatar" class="quote-avatar" src="/assets/char-luffy.jpg" alt="Anime Character" />
-        <div>
-          <div id="quoteText" class="quote-txt">"If you don't take risks, you can't create a future!"</div>
-          <div id="quoteAuthor" class="quote-auth">Monkey D. Luffy · One Piece</div>
-        </div>
-      </div>
-      <span class="card-sub mono">NEXT QUOTE →</span>
-    </div>
-  </div>
-
-  <!-- Note Modal -->
-  <div id="noteModal" class="modal-backdrop">
+  <!-- Ctrl+K Command Palette -->
+  <div id="cmdModal" class="modal-bg" onclick="if(event.target===this) closeCmdPalette()">
     <div class="modal-box">
-      <div class="card-head" style="margin-bottom:8px;">
-        <span class="card-sub mono" id="mMetaTime">NOTE PREVIEW</span>
-        <button class="ctl" onclick="closeNoteModal()">×</button>
-      </div>
-      <div class="field" style="margin-bottom:12px;">
-        <textarea id="mContent" rows="8" placeholder="Write your note..." style="font-size:14px;line-height:1.55;min-height:190px;"></textarea>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div class="swatch-row" id="modalSwatches">
-          <span class="c-dot" data-color="default" style="background:#171722;"></span>
-          <span class="c-dot" data-color="violet" style="background:#6d28d9;"></span>
-          <span class="c-dot" data-color="amber" style="background:#d97706;"></span>
-          <span class="c-dot" data-color="rose" style="background:#e11d48;"></span>
-          <span class="c-dot" data-color="mint" style="background:#059669;"></span>
+      <input type="text" id="cmdInput" placeholder="Type a command or search GitHub repos..." style="width:100%;font-size:13.5px;" oninput="renderCmdList()" />
+      <div class="cmd-list" id="cmdList"></div>
+    </div>
+  </div>
+
+  <!-- Offline Time Modal -->
+  <div id="offlineModal" class="modal-bg" onclick="if(event.target===this) closeOfflineModal()">
+    <div class="modal-box">
+      <div class="card-head"><h2 class="card-title">Log Offline Work / Break</h2><button class="btn sm" onclick="closeOfflineModal()">×</button></div>
+      <div class="form-grid">
+        <div class="field"><label>Activity</label><input type="text" id="offAct" placeholder="e.g. Client Call, Architecture Design" /></div>
+        <div class="field"><label>Category</label>
+          <select id="offCat">
+            <option value="Meetings & Calls">Meetings &amp; Calls</option>
+            <option value="Coding & DevTools">Coding &amp; DevTools</option>
+            <option value="Notes & Docs">Design / Planning</option>
+            <option value="Break">Break / Lunch</option>
+          </select>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button class="ctl" id="mArchiveBtn">Archive</button>
-          <button class="ctl danger" id="mDeleteBtn">Delete</button>
-          <button class="ctl primary" id="mSaveBtn">Save</button>
-        </div>
+        <div class="field"><label>Project / Repo (optional)</label><input type="text" id="offProj" placeholder="e.g. HRMS, app" /></div>
+        <div class="field"><label>Minutes</label><input type="number" id="offMin" value="30" min="5" max="480" /></div>
+        <div class="field"><label>Start Time (HH:MM, blank = ending now)</label><input type="text" id="offStart" placeholder="e.g. 13:00" /></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button class="btn sm" onclick="closeOfflineModal()">Cancel</button>
+        <button class="btn sm primary" onclick="submitOfflineEntry()">Save Block</button>
       </div>
     </div>
   </div>
 
-  <div id="tooltip" class="tooltip"></div>
+  <!-- Note Preview Modal -->
+  <div id="noteModal" class="modal-bg" onclick="if(event.target===this) closeNoteModal()">
+    <div class="modal-box">
+      <div class="card-head">
+        <span class="card-sub mono" id="mMetaTime">NOTE</span>
+        <button class="btn sm" onclick="closeNoteModal()">×</button>
+      </div>
+      <textarea id="mContent" rows="7" style="width:100%;font-size:13.5px;line-height:1.55;margin-bottom:10px;"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="swatches" id="modalSwatches">
+            <span class="swatch" data-color="default" style="background:#1c1c28;"></span>
+            <span class="swatch" data-color="violet" style="background:#6d28d9;"></span>
+            <span class="swatch" data-color="amber" style="background:#d97706;"></span>
+            <span class="swatch" data-color="rose" style="background:#e11d48;"></span>
+            <span class="swatch" data-color="mint" style="background:#059669;"></span>
+          </div>
+          <input type="text" id="mTag" list="repoTagList" placeholder="#tag" style="padding:4px 8px;font-size:11.5px;width:130px;" />
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn sm" id="mPinBtn" onclick="toggleModalPin()">Pin</button>
+          <button class="btn sm" id="mArchBtn" onclick="toggleModalArchive()">Archive</button>
+          <button class="btn sm" style="color:var(--danger);" onclick="deleteModalNote()">Delete</button>
+          <button class="btn sm primary" onclick="saveModalNote()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const PALETTE = ["#a78bfa", "#38bdf8", "#34d399", "#fbbf24", "#fb7185", "#818cf8", "#2dd4bf", "#f97316"];
-    const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const RIBBON_COLORS = { focus: "#8b5cf6", call: "#6366f1", waste: "#fb7185", other: "#38bdf8", idle: "#27273a" };
+    let DATA = null;
+    let activeTab = "home";
+    let pollTimer = null;
+    let ghFilter = "all";
+    let keepColor = "default";
+    let nbShowArch = false;
+    let modalNoteId = null;
+    let modalNoteColor = "default";
+    let modalNoteArchived = false;
+    let modalNotePinned = false;
+    let quoteIdx = 0;
 
-    let DATA = null, dayMap = new Map(), allDates = [], allMonths = [];
-    let activeTab = "home", repMode = "day", nbArchived = false, selectedColor = "default", modalColor = "default";
-    let selectedDay = "", selectedMonth = "", appFilter = "", settingsLoaded = false, editNoteId = "", quoteIdx = 0;
+    const TAB_TITLES = {
+      home: "Home Command Center",
+      report: "Timeline & Daily Audit",
+      github: "GitHub Studio",
+      projects: "Projects & Export",
+      notebook: "Notebook",
+      settings: "Preferences & Integrations"
+    };
 
-    const KPI_CHARS = [
-      { img: "/assets/char-luffy.jpg", name: "Luffy · One Piece" },
-      { img: "/assets/char-gojo.jpg", name: "Gojo · JJK" },
-      { img: "/assets/char-hinata.jpg", name: "Hinata · Haikyu!!" },
-      { img: "/assets/char-naruto.jpg", name: "Naruto · Leaf" }
+    const QUOTES = [
+      { text: "If you don't take risks, you can't create a future!", author: "Monkey D. Luffy · One Piece", img: "/assets/char-luffy.jpg" },
+      { text: "Throughout heaven and earth, locked-in focus stands alone.", author: "Satoru Gojo · Jujutsu Kaisen", img: "/assets/char-gojo.jpg" },
+      { text: "The ball hasn't fallen yet — keep your eyes up and fly!", author: "Shoyo Hinata · Haikyu!!", img: "/assets/char-hinata.jpg" },
+      { text: "Hard work is worthless for those that don't believe in themselves.", author: "Naruto Uzumaki · Leaf", img: "/assets/char-naruto.jpg" }
     ];
-    const ANIME_QUOTES = [
-      { img: "/assets/char-luffy.jpg", author: "Monkey D. Luffy · One Piece", text: "\"If you don't take risks, you can't create a future!\"" },
-      { img: "/assets/char-hinata.jpg", author: "Shoyo Hinata · Haikyu!!", text: "\"The ball hasn't fallen yet — keep your eyes up and fly!\"" },
-      { img: "/assets/char-gojo.jpg", author: "Satoru Gojo · Jujutsu Kaisen", text: "\"Throughout work hours, lock in with limitless focus!\"" },
-      { img: "/assets/char-naruto.jpg", author: "Naruto Uzumaki · Naruto", text: "\"I never go back on my word — that's my ninja way!\"" }
-    ];
 
-    const tipEl = document.getElementById("tooltip");
-    document.addEventListener("mousemove", evt => {
-      const target = evt.target && evt.target.closest ? evt.target.closest("[data-tip]") : null;
-      if (!target) { tipEl.style.display = "none"; return; }
-      tipEl.innerHTML = target.getAttribute("data-tip") || "";
-      tipEl.style.display = "block";
-      tipEl.style.left = Math.min(window.innerWidth - 270, evt.clientX + 14) + "px";
-      tipEl.style.top = Math.min(window.innerHeight - 95, evt.clientY + 14) + "px";
-    });
-    document.addEventListener("click", evt => {
-      const dayNode = evt.target && evt.target.closest ? evt.target.closest("[data-day]") : null;
-      if (dayNode) {
-        const ymd = dayNode.getAttribute("data-day");
-        if (dayMap.has(ymd)) {
-          selectedDay = ymd;
-          renderDaySection();
-          const sec = document.getElementById("daySection");
-          if (activeTab === "home" && sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }
-      const appNode = evt.target && evt.target.closest ? evt.target.closest("[data-app]") : null;
-      if (appNode) { appFilter = appNode.getAttribute("data-app") || ""; renderDayTables(); }
-    });
-
-    function pad2(n) { return String(n).padStart(2, "0"); }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
     function fmtDur(sec) {
       sec = Math.max(0, Math.round(sec || 0));
       const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
       if (h > 0) return h + "h " + m + "m";
-      if (m > 0) return m + "m " + s + "s";
+      if (m > 0) return m + "m";
       return s + "s";
     }
-    function fmtNum(n) { return Number(n || 0).toLocaleString("en-US"); }
-    function fmtTime(iso) { return iso && iso.includes("T") ? iso.slice(11, 16) : "-"; }
-    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-    function parseYMD(str) { const [y,m,d] = str.split("-").map(Number); return new Date(y, m - 1, d); }
-    function fmtYMD(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
-    function getLevel(sec) {
-      const hrs = (sec || 0) / 3600;
-      if (hrs <= 0.003) return 0;
-      const r = hrs / Math.max(0.5, DATA.goalHours);
-      if (r < 0.25) return 1;
-      if (r < 0.6) return 2;
-      if (r < 1.0) return 3;
-      return 4;
+    function fmtClock(sec) {
+      sec = Math.max(0, Math.round(sec || 0));
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+    async function postJson(url, obj) {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj || {}) });
+      return r.json();
     }
 
-    function applyTheme(t) {
-      document.body.classList.remove("theme-nothing", "theme-ocean", "theme-green");
-      if (t === "nothing-mono") document.body.classList.add("theme-nothing");
-      if (t === "onepiece-ocean" || t === "ocean-blue") document.body.classList.add("theme-ocean");
-      if (t === "github-green") document.body.classList.add("theme-green");
+    // Sidebar collapse
+    function applySidebarState(collapsed) {
+      const sb = document.getElementById("sidebar");
+      sb.classList.toggle("collapsed", !!collapsed);
+      try { localStorage.setItem("upskill_sb_collapsed", collapsed ? "1" : "0"); } catch {}
     }
+    document.getElementById("sbToggleBtn").addEventListener("click", () => {
+      const next = !document.getElementById("sidebar").classList.contains("collapsed");
+      applySidebarState(next);
+      postJson("/api/config", { sidebarCollapsed: next }).catch(() => {});
+    });
 
-    async function postJson(url, body) {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-      return res.json();
+    function switchTab(tab) {
+      if (!TAB_TITLES[tab]) tab = "home";
+      activeTab = tab;
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tab));
+      document.getElementById("pageTitle").textContent = TAB_TITLES[tab];
     }
-
-    window.nextQuoteDock = function () {
-      quoteIdx = (quoteIdx + 1) % ANIME_QUOTES.length;
-      const q = ANIME_QUOTES[quoteIdx];
-      document.getElementById("quoteText").textContent = q.text;
-      document.getElementById("quoteAuthor").textContent = q.author;
-      document.getElementById("quoteAvatar").src = q.img;
+    window.onExternalTabSwitch = function(tab) {
+      switchTab(tab || "home");
+      fetchData();
     };
 
-    window.startSprintUI = async function (mins) { await postJson("/api/sprint/start", { minutes: mins }); await fetchLiveData(); };
-    window.stopSprintUI = async function () { await postJson("/api/sprint/stop", {}); await fetchLiveData(); };
-
-    (function initBgAnimation() {
-      const cvs = document.getElementById("bgCanvas");
-      if (!cvs || !cvs.getContext) return;
-      const ctx = cvs.getContext("2d");
-      let w = 0, h = 0;
-      const resize = () => { w = cvs.width = window.innerWidth; h = cvs.height = window.innerHeight; };
-      resize();
-      window.addEventListener("resize", resize);
-      const motes = Array.from({ length: 28 }, () => ({
-        x: Math.random() * w, y: Math.random() * h, r: 1.1 + Math.random() * 2.0,
-        vy: -0.18 - Math.random() * 0.3, a: 0.14 + Math.random() * 0.25, ph: Math.random() * 6.28
-      }));
-      function step(t) {
-        ctx.clearRect(0, 0, w, h);
-        if (DATA && DATA.enableAmbientFx) {
-          for (let i = 0; i < motes.length; i++) {
-            const p = motes[i];
-            p.y += p.vy;
-            if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; }
-            ctx.beginPath();
-            ctx.arc(p.x + Math.sin(t * 0.001 + p.ph) * 6, p.y, p.r, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(167, 139, 250, " + p.a + ")";
-            ctx.fill();
-          }
-        }
-        requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
-    })();
-
-    function renderStackedBarSvg(containerId, items, goalHours, forceMinutes) {
-      const el = document.getElementById(containerId);
-      const maxSec = Math.max(60, ...items.map(i => i.active || 0));
-      const useMin = forceMinutes || maxSec < 7200;
-      const unit = useMin ? "m" : "h";
-      const goalVal = useMin ? goalHours * 60 : goalHours;
-      const vals = items.map(i => {
-        const reg = Math.min(i.active || 0, goalHours * 3600);
-        const ext = Math.max(0, (i.active || 0) - goalHours * 3600);
-        return { label: i.label, reg: useMin ? reg / 60 : reg / 3600, ext: useMin ? ext / 60 : ext / 3600, tot: useMin ? (i.active || 0) / 60 : (i.active || 0) / 3600, raw: i };
-      });
-      const maxY = Math.max(useMin ? 15 : Math.ceil(goalHours * 1.15), ...vals.map(v => v.tot * 1.15));
-      const W = 680, H = 200, padL = 40, padR = 12, padT = 14, padB = 26;
-      const plotW = W - padL - padR, plotH = H - padT - padB;
-      const slot = plotW / Math.max(1, vals.length), barW = Math.max(5, Math.min(26, slot * 0.66));
-      const gid = "g_" + containerId;
-
-      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;"><defs>' +
-        '<linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)"/><stop offset="100%" stop-color="var(--accent-2)"/></linearGradient>' +
-        '<linearGradient id="' + gid + '_ext" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>';
-      for (let t = 0; t <= 4; t++) {
-        const yv = (maxY * t) / 4, y = padT + plotH - (yv / maxY) * plotH;
-        svg += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="var(--border)" stroke-dasharray="2,3" />';
-        svg += '<text x="' + (padL - 6) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + (useMin ? Math.round(yv) : yv.toFixed(1)) + unit + '</text>';
-      }
-      if (!forceMinutes && goalVal <= maxY) {
-        const gy = padT + plotH - (goalVal / maxY) * plotH;
-        svg += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="#38bdf8" stroke-dasharray="5,4" stroke-width="1.2" />';
-      }
-      const stepLabel = vals.length > 18 ? 3 : (vals.length > 12 ? 2 : 1);
-      vals.forEach((v, idx) => {
-        const cx = padL + idx * slot + slot / 2, bx = cx - barW / 2;
-        const regH = (v.reg / maxY) * plotH, extH = (v.ext / maxY) * plotH;
-        const yReg = padT + plotH - regH, yExt = yReg - extH;
-        svg += '<g class="bar-hover" data-tip="' + esc(v.raw.tip || (v.label + ": " + fmtDur(v.raw.active))) + '">';
-        if (regH > 0) svg += '<rect x="' + bx + '" y="' + yReg + '" width="' + barW + '" height="' + regH + '" rx="3" fill="url(#' + gid + ')" />';
-        if (extH > 0) svg += '<rect x="' + bx + '" y="' + yExt + '" width="' + barW + '" height="' + extH + '" rx="3" fill="url(#' + gid + '_ext)" />';
-        if (regH + extH === 0) svg += '<rect x="' + bx + '" y="' + (padT + plotH - 2) + '" width="' + barW + '" height="2" rx="1" fill="var(--l0)" />';
-        svg += '</g>';
-        if (idx % stepLabel === 0) svg += '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + esc(v.label) + '</text>';
-      });
-      el.innerHTML = svg + '</svg>';
+    function applyTheme(cfg) {
+      const b = document.body;
+      b.classList.remove("accent-crimson", "accent-ocean", "accent-emerald", "theme-anime");
+      const acc = cfg.heatmapTheme || "anime-gear5";
+      if (acc === "nothing-mono") b.classList.add("accent-crimson");
+      else if (acc === "onepiece-ocean") b.classList.add("accent-ocean");
+      else if (acc === "github-green") b.classList.add("accent-emerald");
+      if ((cfg.uiThemeMode || "obsidian-pro") === "anime-studio") b.classList.add("theme-anime");
     }
 
-    function renderCategoryDonut(containerId, dayObj) {
-      const el = document.getElementById(containerId);
-      const rawCats = dayObj && dayObj.report && dayObj.report.effectiveCategories ? dayObj.report.effectiveCategories : [];
-      let slices = rawCats.map((c, i) => ({ name: c.name, sec: c.seconds || 0, color: PALETTE[i % PALETTE.length] }));
-      if (slices.length === 0) {
-        const catMap = new Map();
-        (dayObj && dayObj.apps ? dayObj.apps : []).forEach(a => catMap.set(a.category || "Other", (catMap.get(a.category || "Other") || 0) + (a.activeSeconds || 0)));
-        slices = Array.from(catMap.entries()).map(([name, sec], i) => ({ name, sec, color: PALETTE[i % PALETTE.length] })).sort((a, b) => b.sec - a.sec);
-      }
-      const totalSec = slices.reduce((a, b) => a + b.sec, 0);
-      if (totalSec <= 0) { el.innerHTML = '<div class="card-sub">Waiting for activity...</div>'; return; }
-
-      const r = 52, c = 2 * Math.PI * r;
-      let offset = 0;
-      let arcs = '<svg viewBox="0 0 144 144" style="width:142px;height:142px;flex:0 0 auto;"><circle cx="72" cy="72" r="' + r + '" fill="none" stroke="var(--surface-2)" stroke-width="19" />';
-      slices.forEach(s => {
-        const len = (s.sec / totalSec) * c;
-        arcs += '<circle cx="72" cy="72" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="19" stroke-dasharray="' + len.toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 72 72)" />';
-        offset += len;
-      });
-      arcs += '<text x="72" y="70" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">' + fmtDur(totalSec) + '</text>';
-      arcs += '<text x="72" y="86" text-anchor="middle" font-size="9.5" fill="var(--muted)">Total</text></svg>';
-
-      const legend = '<div class="legend-list">' + slices.slice(0, 6).map(s => {
-        const pct = ((s.sec / totalSec) * 100).toFixed(1);
-        return '<div class="legend-item"><span class="legend-left"><span class="swatch" style="background:' + s.color + '"></span><span>' + esc(s.name) + '</span></span><span class="mono" style="color:var(--muted);font-size:11.5px;">' + fmtDur(s.sec) + ' · ' + pct + '%</span></div>';
-      }).join("") + '</div>';
-      el.innerHTML = '<div class="donut-wrap">' + arcs + legend + '</div>';
+    function nextQuoteDock() {
+      quoteIdx = (quoteIdx + 1) % QUOTES.length;
+      const q = QUOTES[quoteIdx];
+      document.getElementById("quoteAvatar").src = q.img;
+      document.getElementById("quoteText").textContent = '"' + q.text + '"';
+      document.getElementById("quoteAuthor").textContent = q.author;
     }
 
-    function renderHeatmap() {
-      const endDate = parseYMD(DATA.todayStr);
-      const endSat = new Date(endDate); endSat.setDate(endSat.getDate() + (6 - endSat.getDay()));
-      const startSun = new Date(endSat); startSun.setDate(startSun.getDate() - (53 * 7 - 1));
-      const cell = 13, gap = 3, step = cell + gap, leftPad = 30, topPad = 18;
-      const W = leftPad + 53 * step + 4, H = topPad + 7 * step + 4;
-      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;min-width:700px;height:auto;display:block;">';
-      ["","Mon","","Wed","","Fri",""].forEach((lbl, r) => {
-        if (lbl) svg += '<text x="24" y="' + (topPad + r * step + 10) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + lbl + '</text>';
+    function renderDayTrack(elId, day) {
+      const el = document.getElementById(elId);
+      if (!el || !day) return;
+      const startWin = 8 * 3600, endWin = 21 * 3600, span = endWin - startWin;
+      const buckets = new Array(52).fill(null); // 15m slots 08:00..21:00
+      const tl = day.timeline || [];
+      tl.forEach(item => {
+        if (!item.start || item.seconds <= 0) return;
+        const m = String(item.start).match(/T(\d{2}):(\d{2})/);
+        if (!m) return;
+        const secStart = parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60;
+        const secEnd = secStart + item.seconds;
+        let color = "var(--cyan)";
+        if (item.type === "offline") color = "var(--ok)";
+        else if (item.type === "idle") color = "transparent";
+        else {
+          const app = (item.app || "").toLowerCase();
+          const title = (item.title || "").toLowerCase();
+          if (title.includes("youtube") || title.includes("reddit") || title.includes("netflix") || app.includes("spotify")) color = "var(--danger)";
+          else if (app.includes("teams") || app.includes("slack") || app.includes("discord") || app.includes("outlook")) color = "var(--gold)";
+          else if (app.includes("code") || app.includes("cursor") || app.includes("antigravity") || app.includes("terminal") || app.includes("powershell")) color = "var(--accent)";
+        }
+        const i0 = Math.max(0, Math.floor((secStart - startWin) / 900));
+        const i1 = Math.min(51, Math.floor((secEnd - startWin) / 900));
+        for (let i = i0; i <= i1; i++) {
+          if (!buckets[i] || color !== "transparent") {
+            buckets[i] = { color, tip: (item.label || item.app || "Work") + " (" + fmtDur(item.seconds) + ")" };
+          }
+        }
       });
-      let cur = new Date(startSun), lastM = -1, lastLblW = -4;
-      for (let w = 0; w < 53; w++) {
-        const m = cur.getMonth();
-        if (m !== lastM && w - lastLblW >= 3) { svg += '<text x="' + (leftPad + w * step) + '" y="11" font-size="10" fill="var(--muted)">' + MONTHS_SHORT[m] + '</text>'; lastLblW = w; }
-        lastM = m;
-        for (let d = 0; d < 7; d++) {
-          const ymd = fmtYMD(cur);
-          if (cur <= endDate) {
-            const s = dayMap.get(ymd);
-            const lvl = s ? getLevel(s.activeSeconds) : 0;
-            const isWknd = (d === 0 || d === 6);
-            const tip = s ? '<b>' + ymd + (isWknd ? ' (Extra)' : '') + '</b><br>' + fmtDur(s.activeSeconds) : '<b>' + ymd + '</b><br>' + (isWknd ? 'Weekend (excluded)' : 'No activity');
-            svg += '<rect x="' + (leftPad + w * step) + '" y="' + (topPad + d * step) + '" width="' + cell + '" height="' + cell + '" rx="3" fill="var(--l' + lvl + ')" stroke="rgba(255,255,255,0.04)" ' + (s ? 'data-day="' + ymd + '" style="cursor:pointer;"' : '') + ' data-tip="' + esc(tip) + '" />';
-          }
-          cur.setDate(cur.getDate() + 1);
-        }
-      }
-      document.getElementById("gh-heatmap").innerHTML = svg + '</svg>';
-      document.getElementById("gh-sub").textContent = DATA.streaks.activeDaysCount + " DAYS · GOAL " + DATA.goalHours + "H (MON–FRI)";
-    }
-
-    function renderCalendar(monthStr) {
-      const [y, m] = monthStr.split("-").map(Number);
-      document.getElementById("calTag").textContent = MONTHS_SHORT[m - 1].toUpperCase() + " " + y;
-      const daysInMonth = new Date(y, m, 0).getDate();
-
-      // Strictly Mon-Fri Workweek Calendar + Sat/Sun rolled into +Weekend Extra chip (excluded from streak goal)
-      let firstWeekdayOffset = 0;
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dow = new Date(y, m - 1, d).getDay();
-        if (dow >= 1 && dow <= 5) { firstWeekdayOffset = dow - 1; break; }
-      }
-
-      let html = '<div class="cal-grid-5">' + ["Mon","Tue","Wed","Thu","Fri"].map(d => '<div class="cal-hdr">' + d + '</div>').join("");
-      for (let i = 0; i < firstWeekdayOffset; i++) html += '<div></div>';
-
-      let wkndSec = 0;
-      const wkndPills = [];
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dt = new Date(y, m - 1, d);
-        const dow = dt.getDay();
-        const ymd = monthStr + "-" + pad2(d);
-        const s = dayMap.get(ymd);
-        if (dow === 0 || dow === 6) {
-          if (s && s.activeSeconds > 0) {
-            wkndSec += s.activeSeconds;
-            wkndPills.push('<span class="pill l2" data-day="' + ymd + '" title="' + ymd + ' Weekend Extra · ' + fmtDur(s.activeSeconds) + '">' + pad2(d) + '</span>');
-          }
-          continue;
-        }
-        const lvl = s ? getLevel(s.activeSeconds) : 0;
-        const badge = s && s.activeSeconds >= DATA.goalHours * 3600 ? "🔥" : "";
-        const ext = s && s.extraSeconds > 0 ? '<div class="cal-extra">+' + fmtDur(s.extraSeconds) + '</div>' : (s && s.report ? '<div class="cal-extra">' + s.report.focusScore + '% score</div>' : '<div class="cal-extra">—</div>');
-        html += '<div class="cal-tile l' + lvl + '" ' + (s ? 'data-day="' + ymd + '"' : '') + '><div class="cal-top"><span>' + d + '</span><span>' + badge + '</span></div><div class="cal-hrs">' + (s ? fmtDur(s.activeSeconds) : '—') + '</div>' + ext + '</div>';
-      }
-      html += '</div>';
-
-      const wkBadge = document.getElementById("weekendExtraBadge");
-      if (wkBadge) {
-        if (wkndSec > 0) { wkBadge.style.display = "inline-flex"; wkBadge.textContent = "Weekend +Extra: " + fmtDur(wkndSec); }
-        else wkBadge.style.display = "none";
-      }
-
-      if (wkndPills.length > 0) {
-        html += '<div class="strip"><span class="card-sub" style="margin-right:6px;">Weekend +Extra (excluded from streak):</span>' + wkndPills.join("") + '</div>';
-      }
-      document.getElementById("home-cal").innerHTML = html;
+      el.innerHTML = buckets.map((b, idx) => {
+        const hh = String(8 + Math.floor((idx * 15) / 60)).padStart(2, "0") + ":" + String((idx * 15) % 60).padStart(2, "0");
+        const bg = b ? b.color : "transparent";
+        const tip = b ? (hh + " · " + b.tip) : (hh + " · Click to log offline work");
+        return '<div class="dt-seg" style="flex:1;background:' + bg + ';border-right:1px solid rgba(255,255,255,0.03);" title="' + esc(tip) + '"></div>';
+      }).join("");
     }
 
     function renderHome() {
-      if (!DATA) return;
-      const today = dayMap.get(DATA.todayStr);
-      const todaySec = today ? today.activeSeconds : 0;
-      const goalSec = DATA.goalHours * 3600;
-      const rep = today && today.report ? today.report : {};
-      const git = DATA.gitActivity || {};
+      const days = DATA.days || [];
+      const today = days.find(d => d.date === DATA.todayStr) || days[days.length - 1] || { apps: [], hourly: [], activeSeconds: 0 };
+      const goalSec = Math.max(1800, (DATA.goalHours || 8) * 3600);
+      const pct = Math.min(999, Math.round((today.activeSeconds / goalSec) * 100));
 
-      // Hero Left: Live Ribbon & Projects
-      const rBlocks = rep.ribbonBlocks || [];
-      const rTot = Math.max(1, rBlocks.reduce((a, b) => a + (b.seconds || 0), 0));
-      document.getElementById("heroBootInfo").textContent = "Boot " + (rep.bootLabel || "--:--") + " · Office 9–8";
-      document.getElementById("home-ribbon").innerHTML = rBlocks.length
-        ? rBlocks.map(b => '<div class="rb-seg" style="width:' + Math.max(0.6, (b.seconds / rTot) * 100).toFixed(2) + '%;background:' + (RIBBON_COLORS[b.kind] || RIBBON_COLORS.other) + '" data-tip="' + esc('<b>' + b.label + '</b><br>' + b.start + ' → ' + b.end + ' (' + fmtDur(b.seconds) + ')') + '"></div>').join("")
-        : '<div style="padding:4px 12px;font-size:11.5px;color:var(--muted);">Waiting for workspace activity...</div>';
-
-      const projs = rep.projects || [];
-      document.getElementById("home-projects").innerHTML = projs.slice(0, 6).map(p =>
-        '<span class="proj-pill"><b>' + esc(p.name) + '</b> · ' + fmtDur(p.seconds) + '</span>'
-      ).join("") || '<span class="card-sub">Projects appear automatically from IDEs &amp; repos</span>';
-
-      // Hero Right: Active Now + Focus Sprint
-      const ln = DATA.liveNow || {};
-      document.getElementById("liveCatTag").textContent = ln.category || "Live";
-      document.getElementById("liveNowTitle").textContent = (ln.project ? ln.project + " · " : "") + (ln.app || (today ? today.topApp : "Ready"));
+      const live = DATA.liveNow || {};
+      const ctxApp = live.app || today.topApp || "Upskill";
+      const ctxProj = live.project || (DATA.gitActivity && DATA.gitActivity.primaryRepo) || "";
+      document.getElementById("ctxTitle").textContent = ctxProj ? ("Active in " + ctxProj + " · " + ctxApp) : ("Active in " + ctxApp);
       const sp = DATA.sprint || {};
-      const clkEl = document.getElementById("sprintClock"), spCtl = document.getElementById("sprintControls");
+      const spBtn = document.getElementById("topSprintBtn");
       if (sp.active) {
-        const mm = Math.floor((sp.remainingSec || 0) / 60), ss = (sp.remainingSec || 0) % 60;
-        clkEl.textContent = pad2(mm) + ":" + pad2(ss) + " · " + (sp.label || "Focus");
-        spCtl.innerHTML = '<button class="ctl danger" onclick="stopSprintUI()">End Sprint</button>';
+        spBtn.textContent = "Sprint " + fmtClock(sp.remainingSec);
+        spBtn.classList.add("primary");
+        document.getElementById("ctxSub").textContent = "Focus Sprint active: " + (sp.label || "Deep Work") + " · Quiet mode on";
       } else {
-        clkEl.textContent = (rep.focusScore || 0) + "% Focus Score";
-        spCtl.innerHTML = '<button class="ctl" onclick="startSprintUI(25)">25m Sprint</button><button class="ctl primary" onclick="startSprintUI(50)">50m Sprint</button><button class="ctl" onclick="startSprintUI(90)">90m Deep</button>';
+        spBtn.textContent = "Start 50m Sprint";
+        spBtn.classList.remove("primary");
+        document.getElementById("ctxSub").textContent = (live.category || "Desktop") + " · Quiet background mode (no popups)";
       }
 
-      const commitsToday = git.totalCommitsToday || 0, pushedToday = git.totalPushedToday || 0;
-      const topRepo = git.repos && git.repos.length ? git.repos[0].name : "Local workspace";
-      const cards = [
-        { tag: "Focus Today", val: fmtDur(todaySec), cls: "accent", subL: "Goal " + DATA.goalHours + "h", subR: Math.round((todaySec / Math.max(1, goalSec)) * 100) + "%", progress: (todaySec / Math.max(1, goalSec)) * 100 },
-        { tag: "Workweek Streak", val: DATA.streaks.activity.current + (DATA.streaks.activity.current === 1 ? " day" : " days") + (DATA.streaks.activity.current > 0 ? " 🔥" : ""), cls: "", subL: "Best " + DATA.streaks.activity.longest + "d", subR: "Mon–Fri goal" },
-        { tag: "Git Commits & Push", val: commitsToday + " / " + pushedToday + " pushed", cls: commitsToday > 0 ? "gold" : "", subL: topRepo, subR: (git.totalDirtyFiles || 0) + " modified" },
-        { tag: "Upskill Focus", val: (rep.upskillPct || 0) + "%", cls: "", subL: fmtDur(rep.upskillSec || 0) + " deep skill", subR: today ? fmtNum(today.totalClicks) + "c · " + fmtNum(today.totalKeystrokes) + "k" : "0 input" }
-      ];
-      document.getElementById("home-kpis").innerHTML = cards.map((c, idx) => {
-        const ch = KPI_CHARS[idx % KPI_CHARS.length];
-        return '<div class="bento kpi-card">' +
-          '<div class="kpi-head"><div class="kpi-char"><img src="' + ch.img + '" alt="' + esc(ch.name) + '" /></div>' +
-          '<div><div class="kpi-tag">' + esc(c.tag) + '</div><div class="kpi-char-name">' + esc(ch.name) + '</div></div></div>' +
-          '<div class="kpi-val ' + c.cls + '">' + esc(c.val) + '</div>' +
-          '<div class="kpi-sub"><span>' + esc(c.subL) + '</span><span>' + esc(c.subR) + '</span></div>' +
-          (typeof c.progress === "number" ? '<div class="prog-track"><div class="prog-fill" style="width:' + Math.min(100, Math.max(0, c.progress)).toFixed(1) + '%"></div></div>' : '') +
-        '</div>';
-      }).join("");
+      document.getElementById("kActive").textContent = fmtDur(today.activeSeconds);
+      document.getElementById("kActiveBar").style.width = Math.min(100, pct) + "%";
+      document.getElementById("kGoalTxt").textContent = "Goal " + (DATA.goalHours || 8) + "h";
+      document.getElementById("kGoalPct").textContent = pct + "%";
 
-      // Worklog Feed
-      const feed = rep.worklogFeed || [];
-      document.getElementById("home-worklog").innerHTML = feed.map(f =>
-        '<div class="feed-row"><span class="feed-time mono">' + esc(f.time) + '</span>' +
-        '<span class="feed-kind ' + (f.kind === 'commit' ? 'fk-commit' : (f.kind === 'milestone' ? 'fk-milestone' : 'fk-focus')) + '">' + esc(f.kind) + '</span>' +
-        '<div><div><b>' + esc(f.title) + '</b></div>' + (f.detail ? '<div class="card-sub">' + esc(f.detail) + '</div>' : '') + '</div></div>'
-      ).join("") || '<div class="card-sub">Focus sessions and Git commits appear here chronologically.</div>';
+      const st = (DATA.streaks && DATA.streaks.goal) || { current: 0, longest: 0 };
+      document.getElementById("kStreak").textContent = st.current + (st.current === 1 ? " day" : " days");
+      document.getElementById("kBestStreak").textContent = "Best " + st.longest + "d";
 
-      // Git Repos & Commits
-      const repos = git.repos || [];
-      if (git.scannedAt) document.getElementById("gitScanTag").textContent = "SYNCED " + git.scannedAt;
-      document.getElementById("home-git").innerHTML = repos.map(rp =>
-        '<div class="feed-row" style="justify-content:space-between;">' +
-          '<div><div><b>' + esc(rp.name) + '</b> <span class="badge-cat">' + esc(rp.branch) + '</span></div>' +
-          '<div class="card-sub">' + esc(rp.path) + '</div></div>' +
-          '<div class="mono" style="text-align:right;font-size:11.5px;"><div><b>' + rp.commitsToday + '</b> commits · <span style="color:var(--ok);">' + rp.pushedToday + ' pushed</span></div>' +
-          '<div class="card-sub">' + rp.dirtyFiles + ' uncommitted</div></div>' +
-        '</div>'
-      ).join("") || '<div class="card-sub">No local Git repositories detected yet — add workspace roots in Settings.</div>';
-
-      renderCalendar(selectedMonth);
-      renderHeatmap();
-      const barItems = [];
-      const ref = parseYMD(DATA.todayStr);
-      for (let i = 13; i >= 0; i--) {
-        const d = new Date(ref); d.setDate(d.getDate() - i);
-        const ymd = fmtYMD(d);
-        const s = dayMap.get(ymd);
-        barItems.push({ label: ymd.slice(5), active: s ? s.activeSeconds : 0, tip: '<b>' + ymd + '</b><br>' + fmtDur(s ? s.activeSeconds : 0) });
-      }
-      renderStackedBarSvg("home-bar", barItems, DATA.goalHours, false);
-      renderCategoryDonut("home-donut", dayMap.get(selectedDay) || today);
-      document.getElementById("home-cat-sub").textContent = selectedDay;
-      renderDaySection();
-    }
-
-    function renderDaySection() {
-      const s = dayMap.get(selectedDay);
-      const idx = allDates.indexOf(selectedDay);
-      document.getElementById("prevDayBtn").disabled = idx <= 0;
-      document.getElementById("nextDayBtn").disabled = idx < 0 || idx >= allDates.length - 1;
-      document.getElementById("daySelect").value = selectedDay;
-      if (!s) return;
-
-      document.getElementById("dayMetaTag").textContent = "BOOT " + fmtTime(s.bootTime) + " → " + (s.shutdownTime ? "OFF " + fmtTime(s.shutdownTime) : "ACTIVE");
-      const blocks = (s.timeline || []).filter(t => t.type !== "event" && (t.seconds || 0) >= 3);
-      const totSpan = Math.max(1, blocks.reduce((a, b) => a + b.seconds, 0));
-      const appColorMap = new Map();
-      (s.apps || []).forEach((a, i) => appColorMap.set(a.appName, PALETTE[i % PALETTE.length]));
-      document.getElementById("day-timeline-bar").innerHTML = '<div class="timeline-bar">' + blocks.map(b => {
-        const pct = (b.seconds / totSpan) * 100;
-        const col = b.type === "idle" ? "#27273a" : (appColorMap.get(b.app) || "#8b5cf6");
-        return '<div class="tl-seg" style="width:' + pct.toFixed(2) + '%;background:' + col + '" data-tip="' + esc('<b>' + b.label + '</b><br>' + fmtTime(b.start) + ' → ' + fmtTime(b.end) + ' (' + fmtDur(b.seconds) + ')') + '"></div>';
-      }).join("") + '</div>';
-
-      const hItems = (s.hourly || []).map((b, h) => ({ label: pad2(h), active: b.activeSeconds || 0, tip: '<b>' + pad2(h) + ':00</b><br>' + fmtDur(b.activeSeconds) + ' · ' + fmtNum(b.clicks) + ' clicks' }));
-      renderStackedBarSvg("day-hourly-bar", hItems, 1, true);
-      renderDayTables();
-    }
-
-    function renderDayTables() {
-      const s = dayMap.get(selectedDay);
-      if (!s) return;
-      const apps = s.apps || [];
-      document.getElementById("day-apps-table").innerHTML = '<table><thead><tr><th>App</th><th>Category</th><th class="num">Opens</th><th class="num">Time</th><th class="num">Clicks</th></tr></thead><tbody>' +
-        (apps.map(a => '<tr class="clickable" data-app="' + esc(a.appName) + '"><td><b>' + esc(a.appName) + '</b></td><td><span class="badge-cat">' + esc(a.category || "Other") + '</span></td><td class="num">' + a.launchCount + '</td><td class="num">' + fmtDur(a.activeSeconds) + '</td><td class="num">' + fmtNum(a.clicks) + '</td></tr>').join("") || '<tr><td colspan="5">No apps</td></tr>') +
-        '</tbody></table>';
-
-      const chip = document.getElementById("appFilterChip");
-      if (appFilter) { chip.style.display = "inline-block"; chip.textContent = "App: " + appFilter + " ×"; }
-      else chip.style.display = "none";
-
-      const q = (document.getElementById("tabSearch").value || "").toLowerCase();
-      const wins = (s.windows || []).filter(w => (!appFilter || w.appName === appFilter) && (!q || w.title.toLowerCase().includes(q) || w.appName.toLowerCase().includes(q))).slice(0, 60);
-      document.getElementById("day-tabs-table").innerHTML = '<table><thead><tr><th>Screen / Browser Tab</th><th>App</th><th class="num">Focuses</th><th class="num">Active</th><th class="num">Clicks</th><th class="num">Keys</th></tr></thead><tbody>' +
-        (wins.map(w => '<tr><td>' + esc(w.title) + '</td><td>' + esc(w.appName) + '</td><td class="num">' + w.focusCount + '</td><td class="num">' + fmtDur(w.activeSeconds) + '</td><td class="num">' + fmtNum(w.clicks) + '</td><td class="num">' + fmtNum(w.keystrokes) + '</td></tr>').join("") || '<tr><td colspan="6">No matching tabs</td></tr>') +
-        '</tbody></table>';
-    }
-
-    window.setRepMode = function (m) {
-      repMode = m;
-      document.getElementById("repModeDay").classList.toggle("active", m === "day");
-      document.getElementById("repModeWeek").classList.toggle("active", m === "week");
-      document.getElementById("rep-day-pane").style.display = m === "day" ? "block" : "none";
-      document.getElementById("rep-week-pane").style.display = m === "week" ? "block" : "none";
-      renderDailyReport();
-    };
-
-    function renderDailyReport() {
-      if (!DATA) return;
-      const s = dayMap.get(selectedDay);
-      const idx = allDates.indexOf(selectedDay);
-      document.getElementById("repPrevBtn").disabled = idx <= 0;
-      document.getElementById("repNextBtn").disabled = idx < 0 || idx >= allDates.length - 1;
-      const repSel = document.getElementById("repDaySelect");
-      if (repSel) repSel.value = selectedDay;
-
-      if (repMode === "week") {
-        const w = DATA.weeklyInsights || {};
-        const delta = (w.avgFocusScore || 0) - (w.prevFocusScore || 0);
-        document.getElementById("rep-inline-strip").innerHTML = [
-          { lbl: "Weekly Score", numv: (w.avgFocusScore || 0) + "%", hint: (delta >= 0 ? "+" : "") + delta + "% vs prev 7d", col: "var(--accent)" },
-          { lbl: "Office Focus (7d)", numv: fmtDur(w.officeProductiveSec || 0), hint: "Total " + fmtDur(w.totalActiveSec || 0), col: "var(--text)" },
-          { lbl: "Weekly Waste (9–8)", numv: fmtDur(w.officeWasteSec || 0), hint: (w.activeDays || 0) + " active days", col: "var(--gold)" },
-          { lbl: "Peak Focus Hour", numv: w.peakHourLabel || "--:--", hint: w.rangeLabel || "Last 7d", col: "var(--ok)" },
-          { lbl: "Top Weekly Project", numv: (w.topProjects && w.topProjects[0]) ? w.topProjects[0].name : "-", hint: (w.topProjects && w.topProjects[0]) ? fmtDur(w.topProjects[0].seconds) : "", col: "var(--text)" }
-        ].map(x => '<div class="rep-stat"><div class="lbl">' + x.lbl + '</div><div class="numv" style="color:' + x.col + '">' + esc(x.numv) + '</div><div class="hint">' + esc(x.hint) + '</div></div>').join("");
-
-        document.getElementById("wkPeakSub").textContent = "Peak: " + (w.peakHourLabel || "--:--");
-        document.getElementById("wkMetaSub").textContent = w.rangeLabel || "7 Days";
-        const wHours = (w.hourlyPattern || []).map(h => ({ label: h.label, active: h.activeSeconds, tip: "<b>" + h.label + ":00</b><br>" + fmtDur(h.activeSeconds) }));
-        renderStackedBarSvg("wk-hour-chart", wHours, 1, false);
-        const wProjs = w.topProjects || [];
-        document.getElementById("wk-projects").innerHTML = wProjs.map(p =>
-          '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><b>' + esc(p.name) + '</b><span class="mono">' + fmtDur(p.seconds) + '</span></div>'
-        ).join("") || '<div class="card-sub">No weekly project history yet.</div>';
-        return;
-      }
-
-      if (!s || !s.report) { document.getElementById("rep-inline-strip").innerHTML = ""; return; }
-      const r = s.report;
       const git = DATA.gitActivity || {};
-      document.getElementById("repSubLine").textContent =
-        "Date: " + selectedDay + " · Boot " + (r.bootLabel || "--:--") + " → End " + (r.endLabel || "--:--") +
-        " · Deep Blocks: " + (r.deepWorkBlocks || 0) + " · Switches: " + (r.officeSwitches || 0);
+      const ghStats = (DATA.githubActivity && DATA.githubActivity.stats) || {};
+      const commitsToday = git.totalCommitsToday || 0;
+      const pushedToday = git.totalPushedToday || 0;
+      const primaryRepo = (git.repos && git.repos.length && git.repos[0].name) || "";
+      document.getElementById("kGit").textContent = commitsToday + " / " + pushedToday + " pushed";
+      document.getElementById("kGitRepo").textContent = primaryRepo || (ghStats.totalRepos ? ghStats.totalRepos + " GH repos" : "Local scan ready");
+      document.getElementById("kGitExtra").textContent = (git.totalDirtyFiles || 0) + " uncommitted";
 
-      document.getElementById("rep-inline-strip").innerHTML = [
-        { lbl: "Office Focus Score", numv: (r.focusScore || 0) + "%", hint: "Core 10–7: " + fmtDur(r.coreOfficeActiveSec || 0), col: "var(--accent)" },
-        { lbl: "Office Productive (9–8)", numv: fmtDur(r.officeProductiveSec || 0), hint: "Upskill: " + (r.upskillPct || 0) + "%", col: "var(--ok)" },
-        { lbl: "Time Wasted (9–8)", numv: fmtDur(r.officeTotalWastedSec || 0), hint: "Distract " + fmtDur(r.officeWasteSec || 0) + " · Idle " + fmtDur(r.officeIdleSec || 0), col: (r.officeTotalWastedSec || 0) > 600 ? "var(--danger)" : "var(--gold)" },
-        { lbl: "Outside (<9 & 8+)", numv: fmtDur(r.outsideActiveSec || 0), hint: "Pre-9 " + fmtDur(r.preOfficeActiveSec || 0) + " · Post-8 " + fmtDur(r.postOfficeActiveSec || 0), col: "var(--gold)" },
-        { lbl: "Git Worklog", numv: (git.totalCommitsToday || 0) + " commits", hint: (git.totalPushedToday || 0) + " pushed today", col: "var(--text)" }
-      ].map(x => '<div class="rep-stat"><div class="lbl">' + x.lbl + '</div><div class="numv" style="color:' + x.col + '">' + esc(x.numv) + '</div><div class="hint">' + esc(x.hint) + '</div></div>').join("");
+      const rep = today.report || {};
+      const flowPct = rep.upskillPct != null ? rep.upskillPct : 0;
+      document.getElementById("kFlow").textContent = flowPct + "%";
+      document.getElementById("kFlowSub").textContent = fmtDur(rep.upskillSec || 0) + " deep";
+      document.getElementById("kInputSub").textContent = ((today.totalClicks || 0) + (today.totalKeystrokes || 0)).toLocaleString() + " inputs";
 
-      const eodBox = document.getElementById("eodText");
-      if (document.activeElement !== eodBox) eodBox.value = r.eodSummary || "";
+      const switches = today.totalAppSwitches || 0;
+      const fh = document.getElementById("flowHealthBadge");
+      if (switches > 220) { fh.textContent = "High Context Switching (" + switches + ")"; fh.className = "badge gold"; }
+      else { fh.textContent = "Flow Steady · " + switches + " switches"; fh.className = "badge ok"; }
 
-      const projs = r.projects || [];
-      document.getElementById("rep-projects").innerHTML = projs.map(p =>
-        '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;"><span><b>' + esc(p.name) + '</b> <span class="card-sub">· ' + esc(p.app || "") + '</span></span><span class="mono">' + fmtDur(p.seconds) + '</span></div>'
-      ).join("") || '<div class="card-sub">Work in VS Code, Cursor, DBeaver, or GitHub to auto-track projects.</div>';
+      renderDayTrack("homeDayTrack", today);
 
-      const steps = r.improvements || [];
-      document.getElementById("rep-steps").innerHTML = steps.map((st, i) =>
-        '<div class="step-card"><div class="step-top"><span class="step-num">STEP ' + (i + 1) + ' · ' + esc(st.tag) + '</span><span class="step-impact">' + esc(st.impact) + '</span></div><div class="step-title">' + esc(st.title) + '</div><div class="step-detail">' + esc(st.detail) + '</div></div>'
+      const feed = rep.worklogFeed || [];
+      const fEl = document.getElementById("homeFeedList");
+      if (!feed.length) {
+        fEl.innerHTML = '<div class="card-sub">No commits or focus sprints logged yet today — start coding or launch a sprint.</div>';
+      } else {
+        fEl.innerHTML = feed.slice(0, 7).map(f => {
+          const isGit = f.kind === "commit" || f.kind === "git";
+          const pill = isGit ? '<span class="badge ok">COMMIT</span>' : '<span class="badge violet">FOCUS</span>';
+          return '<div class="list-row"><div class="list-main"><div class="list-title">' + pill + ' ' + esc(f.title) + '</div><div class="list-sub">' + esc(f.detail || f.sub || "") + '</div></div><span class="mono card-sub">' + esc(f.time || "") + '</span></div>';
+        }).join("");
+      }
+
+      const apps = today.apps || [];
+      const maxApp = Math.max(1, apps.length ? apps[0].activeSeconds : 1);
+      document.getElementById("homeTopAppSub").textContent = apps.length + " apps today";
+      document.getElementById("homeAppsBars").innerHTML = apps.slice(0, 6).map(a => {
+        const w = Math.round((a.activeSeconds / maxApp) * 100);
+        return '<div class="bar-row"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">' + esc(a.appName) + '</div><div class="bar-track"><div class="bar-fill" style="width:' + w + '%;"></div></div><div class="mono" style="text-align:right;color:var(--text-dim);">' + fmtDur(a.activeSeconds) + '</div></div>';
+      }).join("") || '<div class="card-sub">Waiting for window activity...</div>';
+
+      renderMonthCalendar();
+    }
+
+    function renderMonthCalendar() {
+      const sel = document.getElementById("monthSelect");
+      const days = DATA.days || [];
+      const dayMap = {};
+      const months = new Set();
+      days.forEach(d => { dayMap[d.date] = d; months.add(d.date.slice(0, 7)); });
+      const curMonth = (DATA.todayStr || "").slice(0, 7);
+      if (curMonth) months.add(curMonth);
+      const mList = Array.from(months).sort().reverse();
+      if (!sel.dataset.init || !mList.includes(sel.value)) {
+        sel.innerHTML = mList.map(m => '<option value="' + m + '">' + m + '</option>').join("");
+        sel.value = curMonth || mList[0] || "";
+        sel.dataset.init = "1";
+        sel.onchange = renderMonthCalendar;
+      }
+      const ym = sel.value;
+      if (!ym) return;
+      const parts = ym.split("-");
+      const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1;
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      const goalSec = Math.max(1800, (DATA.goalHours || 8) * 3600);
+
+      let weekendExtraSec = 0;
+      const headers = ["MON", "TUE", "WED", "THU", "FRI"].map(h => '<div class="cal-hdr">' + h + '</div>').join("");
+      let cells = "";
+      let firstWeekdayOffset = -1;
+      for (let d = 1; d <= lastDay; d++) {
+        const dt = new Date(y, m, d);
+        const dow = dt.getDay(); // 0 Sun..6 Sat
+        const key = ym + "-" + String(d).padStart(2, "0");
+        const rec = dayMap[key];
+        if (dow === 0 || dow === 6) {
+          if (rec) weekendExtraSec += (rec.activeSeconds || 0);
+          continue;
+        }
+        const wd = dow - 1; // 0..4
+        if (firstWeekdayOffset === -1) {
+          firstWeekdayOffset = wd;
+          for (let pad = 0; pad < wd; pad++) cells += '<div class="cal-empty"></div>';
+        }
+        const sec = rec ? (rec.activeSeconds || 0) : 0;
+        const ratio = sec / goalSec;
+        let lvl = 0;
+        if (sec > 0) lvl = ratio >= 1.15 ? 4 : ratio >= 0.85 ? 3 : ratio >= 0.4 ? 2 : 1;
+        const isToday = key === DATA.todayStr ? " is-today" : "";
+        cells += '<div class="cal-cell lvl-' + lvl + isToday + '"><span class="mono" style="font-size:11px;font-weight:700;">' + d + '</span><span class="mono" style="font-size:10.5px;">' + (sec > 0 ? fmtDur(sec) : "—") + '</span></div>';
+      }
+      document.getElementById("weekendPill").textContent = "Weekend +Extra: " + fmtDur(weekendExtraSec);
+      document.getElementById("monthCalGrid").innerHTML = '<div class="cal-grid-5">' + headers + cells + '</div>';
+    }
+
+    function renderReportTab() {
+      const days = DATA.days || [];
+      const sel = document.getElementById("repDateSelect");
+      const dates = days.map(d => d.date).sort().reverse();
+      if (!sel.value || !dates.includes(sel.value)) {
+        sel.innerHTML = dates.map(d => '<option value="' + d + '">' + d + '</option>').join("");
+        sel.value = DATA.todayStr || dates[0] || "";
+        sel.onchange = renderReportTab;
+      }
+      const day = days.find(d => d.date === sel.value) || days[days.length - 1];
+      if (!day) return;
+      const rep = day.report || {};
+      const offActive = rep.officeActiveSec || 0;
+      const offProd = rep.officeProductiveSec || 0;
+      const offWaste = rep.officeTotalWastedSec != null ? rep.officeTotalWastedSec : (rep.officeWasteSec || 0);
+      const outActive = rep.outsideActiveSec || 0;
+      const outWaste = rep.outsideWasteSec || 0;
+      const outProd = Math.max(0, outActive - outWaste);
+
+      document.getElementById("repInlineStrip").innerHTML = [
+        { k: "Total Active", v: fmtDur(day.activeSeconds), c: "var(--accent)" },
+        { k: "Upskill Focus", v: (rep.upskillPct || 0) + "%", c: "var(--ok)" },
+        { k: "Office (9–8)", v: fmtDur(offActive), c: "var(--text)" },
+        { k: "Outside Hours", v: fmtDur(outActive), c: "var(--cyan)" },
+        { k: "Unfocused / Waste", v: fmtDur(offWaste + outWaste), c: "var(--danger)" }
+      ].map(s => '<div class="rep-stat"><div class="k">' + s.k + '</div><div class="v" style="color:' + s.c + ';">' + s.v + '</div></div>').join("");
+
+      renderDayTrack("repDayTrack", day);
+
+      document.getElementById("repWindowsBreakdown").innerHTML =
+        '<div class="list-row"><div class="list-main"><div class="list-title">Office Core Window (09:00 – 20:00)</div><div class="list-sub">Productive: ' + fmtDur(offProd) + ' · Distraction/Idle: ' + fmtDur(offWaste) + '</div></div><span class="badge ok">' + (rep.focusScore || 0) + '% focus</span></div>' +
+        '<div class="list-row"><div class="list-main"><div class="list-title">Outside Office Window (Before 09:00 / After 20:00)</div><div class="list-sub">Productive: ' + fmtDur(outProd) + ' · Late/Early leak: ' + fmtDur(outWaste) + '</div></div><span class="badge cyan">' + fmtDur(outActive) + '</span></div>';
+
+      const tips = rep.improvements || [];
+      const leaks = rep.wasteItems || [];
+      let coachHtml = "";
+      leaks.slice(0, 3).forEach(w => {
+        coachHtml += '<div class="list-row"><div class="list-main"><div class="list-title" style="color:var(--danger);">' + esc(w.app || w.title || "Waste") + '</div><div class="list-sub">' + esc(w.detail || w.reason || "Distraction / idle leak") + '</div></div><span class="mono badge danger">' + fmtDur(w.seconds) + '</span></div>';
+      });
+      tips.slice(0, 3).forEach(t => {
+        const titleTxt = typeof t === "string" ? t : (t.title || "");
+        const subTxt = typeof t === "string" ? "" : (t.detail || "");
+        const impTxt = typeof t === "string" ? "" : (t.impact || "");
+        coachHtml += '<div class="list-row"><div class="list-main"><div class="list-title" style="color:var(--ok);">' + esc(titleTxt) + '</div>' + (subTxt ? '<div class="list-sub">' + esc(subTxt) + '</div>' : '') + '</div>' + (impTxt ? '<span class="badge ok">' + esc(impTxt) + '</span>' : '') + '</div>';
+      });
+      document.getElementById("repCoachingList").innerHTML = coachHtml || '<div class="card-sub">No significant leaks detected for this date.</div>';
+
+      const feed = rep.worklogFeed || [];
+      document.getElementById("repTimelineList").innerHTML = feed.map(f =>
+        '<div class="list-row"><div class="list-main"><div class="list-title">' + esc(f.title) + '</div><div class="list-sub">' + esc(f.detail || f.sub || "") + '</div></div><span class="mono card-sub">' + esc(f.time || "") + '</span></div>'
+      ).join("") || '<div class="card-sub">Timeline blocks populate as you work, commit, or log offline blocks.</div>';
+    }
+
+    function computeRepoHoursMap() {
+      const map = {};
+      const days = DATA.days || [];
+      const ghRepos = (DATA.githubActivity && DATA.githubActivity.repos) || [];
+      const gitRepos = (DATA.gitActivity && DATA.gitActivity.repos) || [];
+      const today = days.find(d => d.date === DATA.todayStr) || { windows: [] };
+      const allRepos = new Set();
+      ghRepos.forEach(r => { if (r.name) allRepos.add(r.name.toLowerCase()); });
+      gitRepos.forEach(r => { if (r.name) allRepos.add(r.name.split('/').pop().toLowerCase()); });
+
+      days.forEach(d => {
+        (d.windows || []).forEach(w => {
+          const wt = ((w.title || "") + " " + (w.appName || "")).toLowerCase();
+          allRepos.forEach(rn => {
+            if (rn.length >= 3 && wt.includes(rn)) {
+              map[rn] = map[rn] || { totalSec: 0, todaySec: 0 };
+              map[rn].totalSec += (w.activeSeconds || 0);
+              if (d.date === DATA.todayStr) map[rn].todaySec += (w.activeSeconds || 0);
+            }
+          });
+        });
+      });
+      return map;
+    }
+
+    function renderGitHubTab() {
+      const gh = DATA.githubActivity || {};
+      const prof = gh.profile || {};
+      const stats = gh.stats || {};
+      const repos = gh.repos || [];
+      const prs = gh.pullRequests || [];
+      const runs = gh.actionsRuns || [];
+      const cal = gh.calendar || [];
+      const orgs = gh.orgs || [];
+      const localGit = (DATA.gitActivity && DATA.gitActivity.repos) || [];
+      const localBySlug = {};
+      localGit.forEach(lr => { if (lr.name) localBySlug[lr.name.toLowerCase()] = lr; });
+
+      // Update sidebar user chip & badge
+      document.getElementById("sbGhBadge").textContent = stats.totalRepos || repos.length || 0;
+      document.getElementById("sbUser").textContent = gh.username || (DATA.config && DATA.config.githubUsername) || "pratik-jetani-blobstation";
+      document.getElementById("sbGhMode").textContent = gh.authenticated ? "Full PAT" : "Public";
+      if (prof.avatarUrl) {
+        const av1 = document.getElementById("sbAvatarImg"); av1.src = prof.avatarUrl; av1.style.display = "inline-block";
+        document.getElementById("sbAvatarInit").style.display = "none";
+        const av2 = document.getElementById("ghProfileAv"); av2.src = prof.avatarUrl; av2.style.display = "inline-block";
+      }
+
+      // Repo datalist for Notebook #repo tags
+      document.getElementById("repoTagList").innerHTML = repos.slice(0, 40).map(r => '<option value="#' + esc(r.name) + '">').join("");
+
+      const modeBadge = document.getElementById("ghModeBadge");
+      if (gh.authenticated) {
+        modeBadge.textContent = "Full Access (Public + Private + Orgs)";
+        modeBadge.className = "badge ok";
+        document.getElementById("ghHeadTitle").childNodes[0].nodeValue = "GitHub Studio — " + (gh.username || "") + " ";
+        document.getElementById("ghHeadSub").textContent = "Synced " + (gh.syncedAt || "") + (gh.error ? " · Warning: " + gh.error : "");
+        document.getElementById("ghCalSub").textContent = (stats.totalCommitsYear || 0) + " commits & " + (stats.restrictedCommitsYear || 0) + " private contributions across the last 365 days";
+      } else {
+        modeBadge.textContent = "Public Mode (Add PAT for Private & Orgs)";
+        modeBadge.className = "badge gold";
+        document.getElementById("ghCalSub").textContent = "Showing public activity — add your DPAPI-encrypted GitHub PAT in Settings to unlock private & organization repos";
+      }
+
+      document.getElementById("ghStatsRow").innerHTML = [
+        { k: "Accessible Repos", v: stats.totalRepos || repos.length, s: (stats.privateRepos || 0) + " private · " + (stats.assignedOrOrgRepos || 0) + " org/assigned" },
+        { k: "Commits (Year)", v: stats.totalCommitsYear || 0, s: (stats.todayContributions || 0) + " contributions today" },
+        { k: "Open PRs", v: stats.openPrsCount || 0, s: (stats.totalPRsYear || prs.length) + " PRs synced" },
+        { k: "Code Reviews", v: stats.totalReviewsYear || 0, s: (orgs.length) + " external orgs" }
+      ].map(c => '<div class="rep-stat"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="card-sub">' + c.s + '</div></div>').join("");
+
+      document.getElementById("ghStreakBadge").textContent = (stats.githubStreak || 0) + "d GH streak";
+
+      // 365-day heatmap grouped in 7-day columns
+      const weeks = [];
+      for (let i = 0; i < cal.length; i += 7) weeks.push(cal.slice(i, i + 7));
+      document.getElementById("ghHeatGrid").innerHTML = weeks.map(w =>
+        '<div class="gh-week">' + w.map(d => {
+          const c = d.count || 0;
+          const cls = c >= 8 ? "g4" : c >= 4 ? "g3" : c >= 2 ? "g2" : c >= 1 ? "g1" : "";
+          return '<div class="gh-day ' + cls + '" title="' + esc(d.date) + ': ' + c + ' contributions"></div>';
+        }).join("") + '</div>'
+      ).join("") || '<div class="card-sub">Click Sync GitHub to fetch contributions.</div>';
+
+      // Dynamic filter pills
+      const pillDefs = [
+        { id: "all", label: "All (" + repos.length + ")" },
+        { id: "private", label: "Private" },
+        { id: "public", label: "Public" },
+        { id: "assigned", label: "Assigned / Org" },
+        { id: "local", label: "Local Cloned" }
+      ];
+      orgs.forEach(o => pillDefs.push({ id: "org:" + o, label: "Org: " + o }));
+      document.getElementById("ghFilterPills").innerHTML = pillDefs.map(p =>
+        '<button class="btn sm' + (ghFilter === p.id ? ' active-pill' : '') + '" onclick="ghFilter=\'' + esc(p.id) + '\';renderGitHubTab()">' + esc(p.label) + '</button>'
       ).join("");
 
-      const wItems = r.wasteItems || [];
-      document.getElementById("rep-waste-table").innerHTML = '<table><thead><tr><th>Window</th><th>Time</th><th>App / Activity</th><th>Reason</th><th class="num">Wasted</th></tr></thead><tbody>' +
-        (wItems.map(w => '<tr><td><span class="badge-cat">' + esc(w.window) + '</span></td><td class="mono">' + esc(w.range) + '</td><td><b>' + esc(w.app) + '</b><div style="font-size:11px;color:var(--muted);">' + esc((w.detail || "").slice(0, 52)) + '</div></td><td>' + esc(w.reason) + '</td><td class="num">' + fmtDur(w.seconds) + '</td></tr>').join("") || '<tr><td colspan="5">Zero time-waste or >=5m idle gaps detected!</td></tr>') +
-        '</tbody></table>';
-
-      const hRows = r.hourlyBreakdown || [];
-      document.getElementById("rep-hour-table").innerHTML = '<table><thead><tr><th>Hour</th><th>Schedule Slot</th><th class="num">Active</th><th class="num">Idle</th><th class="num">Switches</th></tr></thead><tbody>' +
-        (hRows.map(h => '<tr class="' + (h.inOffice ? 'row-office' : '') + '"><td class="mono"><b>' + esc(h.label) + '</b></td><td>' + esc(h.slot) + '</td><td class="num">' + fmtDur(h.activeSeconds) + '</td><td class="num">' + fmtDur(h.idleSeconds) + '</td><td class="num">' + h.switches + '</td></tr>').join("") || '<tr><td colspan="5">No hourly logs</td></tr>') +
-        '</tbody></table>';
-    }
-
-    function noteDisplayText(n) {
-      const t = (n && n.title ? n.title.trim() : "");
-      const c = (n && n.content ? n.content.trim() : "");
-      if (t && c && t !== "Untitled Note") return t + "\n" + c;
-      return c || (t !== "Untitled Note" ? t : "");
-    }
-
-    function renderNoteBodyHtml(noteId, text) {
-      const lines = String(text || "").split("\n");
-      return lines.slice(0, 8).map((line, li) => {
-        const m = line.match(/^\s*-\s*\[( |x|X)\]\s*(.*)$/);
-        if (m) {
-          const checked = m[1].toLowerCase() === "x";
-          return '<div class="chk-row" onclick="event.stopPropagation()"><input type="checkbox" ' + (checked ? "checked" : "") + ' onchange="toggleNoteCheck(\'' + noteId + '\',' + li + ',this.checked)" /><span class="' + (checked ? "chk-done" : "") + '">' + esc(m[2]) + '</span></div>';
-        }
-        return '<div>' + esc(line || " ") + '</div>';
-      }).join("");
-    }
-
-    window.toggleNoteCheck = async function (id, lineIdx, checked) {
-      const note = (DATA.notesList || []).find(n => n.id === id);
-      if (!note) return;
-      const lines = noteDisplayText(note).split("\n");
-      if (lines[lineIdx]) {
-        lines[lineIdx] = lines[lineIdx].replace(/^\s*-\s*\[( |x|X)\]\s*/, checked ? "- [x] " : "- [ ] ");
-        await postJson("/api/notes/save", { id, content: lines.join("\n") });
-        await fetchLiveData();
-      }
-    };
-
-    window.setNbFilter = function (arch) {
-      nbArchived = arch;
-      document.getElementById("nbShowActive").classList.toggle("active", !arch);
-      document.getElementById("nbShowArch").classList.toggle("active", arch);
-      renderNotebook();
-    };
-
-    function renderNotebook() {
-      const notes = (DATA && DATA.notesList ? DATA.notesList : [])
-        .filter(n => Boolean(n.archived) === Boolean(nbArchived))
-        .slice()
-        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-
-      document.getElementById("notesGrid").innerHTML = notes.map(n => {
-        const txt = noteDisplayText(n);
-        const colCls = n.color && n.color !== "default" ? " nc-" + n.color : "";
-        const isLong = txt.length > 180 || txt.split("\n").length > 7;
-        return '<div class="bento note-card' + colCls + '" onclick="openNoteModal(\'' + n.id + '\')">' +
-          '<div class="note-body">' + renderNoteBodyHtml(n.id, txt) + '</div>' +
-          '<div class="note-foot"><span>' + esc(n.updatedAt || n.createdAt || "") + (isLong ? ' · Preview ↗' : '') + '</span>' +
-          '<span onclick="event.stopPropagation()">' +
-            '<button class="note-act" title="' + (n.archived ? 'Restore' : 'Archive') + '" onclick="archiveNote(\'' + n.id + '\',' + (!n.archived) + ')">' + (n.archived ? '↩' : '📥') + '</button>' +
-            '<button class="note-act" title="Delete" onclick="quickDeleteNote(\'' + n.id + '\')">×</button>' +
-          '</span></div>' +
-        '</div>';
-      }).join("") || '<div class="bento" style="grid-column:1/-1;text-align:center;color:var(--muted);">' + (nbArchived ? "No archived notes." : "No notes yet — type above and press <b>Enter</b> to add one!") + '</div>';
-    }
-
-    window.archiveNote = async function (id, arch) { await postJson("/api/notes/archive", { id, archived: arch }); await fetchLiveData(); };
-    window.quickDeleteNote = async function (id) { await postJson("/api/notes/delete", { id }); await fetchLiveData(); };
-
-    window.openNoteModal = function (id) {
-      editNoteId = id || "";
-      const note = (DATA.notesList || []).find(n => n.id === id);
-      if (!note) return;
-      modalColor = note.color || "default";
-      document.querySelectorAll("#modalSwatches .c-dot").forEach(d => d.classList.toggle("active", d.dataset.color === modalColor));
-      document.getElementById("mMetaTime").textContent = "UPDATED " + (note.updatedAt || note.createdAt || "");
-      document.getElementById("mContent").value = noteDisplayText(note);
-      document.getElementById("mArchiveBtn").textContent = note.archived ? "Unarchive" : "Archive";
-      document.getElementById("mArchiveBtn").onclick = async () => { await archiveNote(editNoteId, !note.archived); closeNoteModal(); };
-      document.getElementById("noteModal").classList.add("open");
-      setTimeout(() => document.getElementById("mContent").focus(), 40);
-    };
-    window.closeNoteModal = function () { document.getElementById("noteModal").classList.remove("open"); };
-
-    function populateSettingsForm() {
-      if (!DATA || !DATA.config) return;
-      if (DATA.appVersion) document.getElementById("verTag").textContent = "v" + DATA.appVersion;
-      const upd = DATA.updateInfo || {};
-      const stEl = document.getElementById("updStatus"), instBtn = document.getElementById("instUpdBtn");
-      if (upd.updateAvailable) { stEl.textContent = "New version v" + upd.latestVersion + " ready!"; stEl.style.color = "var(--gold)"; instBtn.style.display = "inline-block"; }
-      else if (upd.checkedAt) { stEl.textContent = "Up to date (v" + (DATA.appVersion || "2.1.0") + ") · Checked " + upd.checkedAt; stEl.style.color = "var(--muted)"; instBtn.style.display = "none"; }
-      if (settingsLoaded) return;
-      settingsLoaded = true;
-      document.getElementById("cfgGoal").value = DATA.config.dailyGoalHours;
-      document.getElementById("cfgIdle").value = DATA.config.idleThresholdSeconds;
-      document.getElementById("cfgNudgeMin").value = DATA.config.distractionNudgeMinutes || 10;
-      document.getElementById("cfgTheme").value = DATA.config.heatmapTheme || "anime-gear5";
-      document.getElementById("cfgGitRoots").value = (DATA.config.gitRepoRoots || []).join("\n");
-      document.getElementById("cfgWorkdays").checked = DATA.config.workdaysOnlyStreak !== false;
-      document.getElementById("cfgNudge").checked = DATA.config.enableDistractionNudge !== false;
-      document.getElementById("cfgFx").checked = !!DATA.config.enableAmbientFx;
-      document.getElementById("cfgClicks").checked = !!DATA.config.trackClicks;
-      document.getElementById("cfgKeys").checked = !!DATA.config.trackKeyCount;
-      document.getElementById("cfgAutoUpd").checked = DATA.config.autoCheckUpdates !== false;
-      document.getElementById("cfgAutostart").checked = !!DATA.config.startWithWindows;
-    }
-
-    function renderActiveTab() {
-      if (!DATA) return;
-      if (activeTab === "home") renderHome();
-      if (activeTab === "report") renderDailyReport();
-      if (activeTab === "notebook") renderNotebook();
-      if (activeTab === "settings") populateSettingsForm();
-    }
-
-    function switchTab(name) {
-      activeTab = name;
-      document.querySelectorAll(".tab-btn[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
-      renderActiveTab();
-    }
-
-    function populateSelectors() {
-      [document.getElementById("daySelect"), document.getElementById("repDaySelect")].forEach(sel => {
-        if (!sel) return;
-        sel.innerHTML = "";
-        allDates.slice().reverse().forEach(d => { const o = document.createElement("option"); o.value = d; o.textContent = d; sel.appendChild(o); });
-        if (!dayMap.has(selectedDay) && allDates.length) selectedDay = allDates[allDates.length - 1];
-        sel.value = selectedDay;
+      const q = (document.getElementById("ghSearchInput").value || "").trim().toLowerCase();
+      const repoHours = computeRepoHoursMap();
+      const filtered = repos.filter(r => {
+        if (ghFilter === "private" && !r.isPrivate) return false;
+        if (ghFilter === "public" && r.isPrivate) return false;
+        if (ghFilter === "assigned" && r.relation === "owner") return false;
+        if (ghFilter === "local" && !localBySlug[(r.fullName || "").toLowerCase()]) return false;
+        if (ghFilter.startsWith("org:") && (r.owner || "").toLowerCase() !== ghFilter.slice(4).toLowerCase()) return false;
+        if (q && !(r.fullName || "").toLowerCase().includes(q) && !(r.language || "").toLowerCase().includes(q)) return false;
+        return true;
       });
-      const mSel = document.getElementById("monthSelect");
-      mSel.innerHTML = "";
-      allMonths.forEach(m => { const o = document.createElement("option"); o.value = m; o.textContent = m; mSel.appendChild(o); });
-      if (!allMonths.includes(selectedMonth) && allMonths.length) selectedMonth = allMonths[0];
-      mSel.value = selectedMonth;
+      document.getElementById("ghRepoCountBadge").textContent = filtered.length;
+
+      document.getElementById("ghRepoGrid").innerHTML = filtered.slice(0, 60).map(r => {
+        const loc = localBySlug[(r.fullName || "").toLowerCase()];
+        const rh = repoHours[(r.name || "").toLowerCase()];
+        const visBadge = r.isPrivate ? '<span class="badge gold">Private</span>' : '<span class="badge">Public</span>';
+        const relBadge = r.relation !== "owner" ? '<span class="badge cyan">' + esc(r.owner) + '</span>' : '';
+        const ciBadge = r.ciStatus === "success" ? '<span class="badge ok">CI Pass</span>' : r.ciStatus === "failure" ? '<span class="badge danger">CI Fail</span>' : '';
+        const localStr = loc ? ('Local branch: <span class="mono">' + esc(loc.branch) + '</span> · ' + loc.dirtyFiles + ' dirty') : ('Default: ' + esc(r.defaultBranch || "main"));
+        const timeStr = rh ? (' · <strong>' + fmtDur(rh.totalSec) + '</strong> coded') : '';
+        return '<div class="repo-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><a href="' + esc(r.htmlUrl) + '" target="_blank" style="color:var(--text);font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.fullName) + '</a><div style="display:flex;gap:4px;flex-shrink:0;">' + visBadge + relBadge + ciBadge + '</div></div><div class="card-sub">' + localStr + timeStr + '</div><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);"><span>' + esc(r.language || "Repo") + (r.openPrs ? ' · ' + r.openPrs + ' open PRs' : '') + '</span><span class="mono">' + (r.commitsYear ? r.commitsYear + ' commits/yr' : (r.pushedAt || "").slice(0, 10)) + '</span></div></div>';
+      }).join("") || '<div class="card-sub">No matching repositories found.</div>';
+
+      document.getElementById("ghPrList").innerHTML = prs.slice(0, 12).map(p => {
+        const cls = p.state === "merged" ? "violet" : p.state === "open" ? "ok" : "";
+        return '<div class="list-row"><div class="list-main"><div class="list-title"><a href="' + esc(p.htmlUrl) + '" target="_blank" style="color:var(--text);text-decoration:none;">#' + p.number + ' ' + esc(p.title) + '</a></div><div class="list-sub">' + esc(p.repo) + ' · by ' + esc(p.author) + '</div></div><span class="badge ' + cls + '">' + esc(p.state) + '</span></div>';
+      }).join("") || '<div class="card-sub">No active pull requests found.</div>';
+
+      document.getElementById("ghActionsList").innerHTML = runs.slice(0, 12).map(r => {
+        const cls = r.conclusion === "success" ? "ok" : r.conclusion === "failure" ? "danger" : "gold";
+        return '<div class="list-row"><div class="list-main"><div class="list-title"><a href="' + esc(r.htmlUrl) + '" target="_blank" style="color:var(--text);text-decoration:none;">' + esc(r.name) + '</a></div><div class="list-sub">' + esc(r.repo) + ' · ' + esc(r.branch) + '</div></div><span class="badge ' + cls + '">' + esc(r.conclusion || r.status) + '</span></div>';
+      }).join("") || '<div class="card-sub">Workflow runs load automatically when a GitHub PAT with workflow/repo read access is connected.</div>';
     }
 
-    async function fetchLiveData() {
-      try {
-        const res = await fetch("/api/data", { cache: "no-store" });
-        DATA = await res.json();
-        dayMap = new Map(DATA.days.map(d => [d.date, d]));
-        allDates = DATA.days.map(d => d.date).sort();
-        allMonths = Array.from(new Set([DATA.todayStr.slice(0, 7), ...allDates.map(d => d.slice(0, 7))])).sort().reverse();
-        if (!selectedDay) selectedDay = allDates.includes(DATA.todayStr) ? DATA.todayStr : (allDates[allDates.length - 1] || DATA.todayStr);
-        if (!selectedMonth) selectedMonth = allMonths[0];
-        applyTheme(DATA.heatmapTheme);
+    function renderProjectsTab() {
+      const rules = (DATA.config && DATA.config.projectRules) || [];
+      const days = DATA.days || [];
+      const totals = {};
+      rules.forEach(r => { totals[r.name] = { sec: 0, todaySec: 0, color: r.color || "#8b5cf6" }; });
 
-        if (DATA.appVersion) document.getElementById("verPill").textContent = "v" + DATA.appVersion;
-        document.getElementById("liveTxt").textContent = "Live · " + DATA.generatedAt.slice(11);
-        const topUpd = document.getElementById("topUpdateBtn");
-        if (DATA.updateInfo && DATA.updateInfo.updateAvailable) { topUpd.style.display = "inline-block"; topUpd.textContent = "⬆ Update v" + DATA.updateInfo.latestVersion; }
-        else topUpd.style.display = "none";
+      days.forEach(d => {
+        (d.windows || []).forEach(w => {
+          const text = ((w.title || "") + " " + (w.appName || "")).toLowerCase();
+          for (const r of rules) {
+            const pats = (r.matchPattern || "").split("|").map(x => x.trim().toLowerCase()).filter(Boolean);
+            if (pats.some(p => text.includes(p))) {
+              totals[r.name].sec += (w.activeSeconds || 0);
+              if (d.date === DATA.todayStr) totals[r.name].todaySec += (w.activeSeconds || 0);
+              break;
+            }
+          }
+        });
+      });
 
-        populateSelectors();
-        renderActiveTab();
-      } catch (err) { console.error(err); }
+      document.getElementById("projSummaryList").innerHTML = Object.keys(totals).map(name => {
+        const t = totals[name];
+        return '<div class="list-row"><div class="list-main"><div class="list-title"><span class="dt-swatch" style="background:' + esc(t.color) + ';"></span>' + esc(name) + '</div><div class="list-sub">Today: ' + fmtDur(t.todaySec) + '</div></div><span class="mono badge violet">' + fmtDur(t.sec) + ' total</span></div>';
+      }).join("") || '<div class="card-sub">Add project rules below to automatically roll up client/repo hours.</div>';
+
+      const wi = DATA.weeklyInsights || {};
+      const ghStats = (DATA.githubActivity && DATA.githubActivity.stats) || {};
+      const st = (DATA.streaks && DATA.streaks.goal) || {};
+      document.getElementById("wrappedCardView").innerHTML =
+        '<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:14px;">' +
+        '<div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:6px;">WEEKLY DEVELOPER SCORECARD</div>' +
+        '<div class="list-row"><span class="list-main">7-Day Tracked Work</span><strong class="mono">' + fmtDur(wi.weekActiveSec || 0) + '</strong></div>' +
+        '<div class="list-row"><span class="list-main">Mon–Fri Workweek Streak</span><strong class="mono">' + (st.current || 0) + ' days</strong></div>' +
+        '<div class="list-row"><span class="list-main">GitHub Year Commits / PRs</span><strong class="mono">' + (ghStats.totalCommitsYear || 0) + ' commits · ' + (ghStats.totalPRsYear || 0) + ' PRs</strong></div>' +
+        '<div class="list-row"><span class="list-main">Top Stack App</span><strong class="mono">' + esc(wi.topApp || "—") + '</strong></div>' +
+        '</div>';
+
+      document.getElementById("rulesEditorList").innerHTML = rules.map((r, i) =>
+        '<div class="form-grid" style="margin-bottom:8px;align-items:end;">' +
+        '<div class="field"><label>Project Name</label><input type="text" class="pr-name" value="' + esc(r.name) + '" /></div>' +
+        '<div class="field"><label>Match Keywords (pipe-separated)</label><input type="text" class="pr-pat" value="' + esc(r.matchPattern) + '" /></div>' +
+        '<div class="field"><label>Color</label><input type="text" class="pr-col" value="' + esc(r.color || "#8b5cf6") + '" /></div>' +
+        '<button class="btn sm" style="color:var(--danger);height:34px;" onclick="this.parentElement.remove()">Remove</button></div>'
+      ).join("");
     }
 
-    document.querySelectorAll(".tab-btn[data-tab]").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-    document.getElementById("refreshBtn").addEventListener("click", fetchLiveData);
-    document.getElementById("scanGitBtn").addEventListener("click", async () => { await postJson("/api/git/refresh"); await fetchLiveData(); });
-    document.getElementById("daySelect").addEventListener("change", e => { selectedDay = e.target.value; renderActiveTab(); });
-    document.getElementById("prevDayBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i > 0) { selectedDay = allDates[i - 1]; renderActiveTab(); } });
-    document.getElementById("nextDayBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i >= 0 && i < allDates.length - 1) { selectedDay = allDates[i + 1]; renderActiveTab(); } });
-    document.getElementById("repDaySelect").addEventListener("change", e => { selectedDay = e.target.value; renderDailyReport(); });
-    document.getElementById("repPrevBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i > 0) { selectedDay = allDates[i - 1]; renderDailyReport(); } });
-    document.getElementById("repNextBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i >= 0 && i < allDates.length - 1) { selectedDay = allDates[i + 1]; renderDailyReport(); } });
-    document.getElementById("monthSelect").addEventListener("change", e => { selectedMonth = e.target.value; renderCalendar(selectedMonth); });
-    document.getElementById("tabSearch").addEventListener("input", renderDayTables);
-    document.getElementById("appFilterChip").addEventListener("click", () => { appFilter = ""; renderDayTables(); });
-    document.getElementById("noteModal").addEventListener("click", e => { if (e.target.id === "noteModal") closeNoteModal(); });
+    function addProjectRuleRow() {
+      const wrap = document.getElementById("rulesEditorList");
+      const div = document.createElement("div");
+      div.className = "form-grid";
+      div.style = "margin-bottom:8px;align-items:end;";
+      div.innerHTML = '<div class="field"><label>Project Name</label><input type="text" class="pr-name" placeholder="Client App" /></div><div class="field"><label>Match Keywords</label><input type="text" class="pr-pat" placeholder="repo-slug|keyword" /></div><div class="field"><label>Color</label><input type="text" class="pr-col" value="#38bdf8" /></div><button class="btn sm" style="color:var(--danger);height:34px;" onclick="this.parentElement.remove()">Remove</button>';
+      wrap.appendChild(div);
+    }
 
-    document.getElementById("copyEodBtn").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(document.getElementById("eodText").value); } catch { document.getElementById("eodText").select(); document.execCommand("copy"); }
-      document.getElementById("eodCopyMsg").textContent = "Copied Standup Summary to clipboard!";
-      setTimeout(() => { document.getElementById("eodCopyMsg").textContent = ""; }, 2000);
+    async function saveProjectRules() {
+      const rows = Array.from(document.getElementById("rulesEditorList").children);
+      const rules = rows.map(row => ({
+        name: row.querySelector(".pr-name").value.trim(),
+        matchPattern: row.querySelector(".pr-pat").value.trim(),
+        category: "Coding & DevTools",
+        color: row.querySelector(".pr-col").value.trim() || "#8b5cf6"
+      })).filter(r => r.name && r.matchPattern);
+      await postJson("/api/config", { projectRules: rules });
+      await fetchData();
+    }
+
+    // Notes
+    document.querySelectorAll("#keepSwatches .swatch").forEach(el => {
+      el.addEventListener("click", () => {
+        keepColor = el.dataset.color;
+        document.querySelectorAll("#keepSwatches .swatch").forEach(s => s.classList.toggle("active", s === el));
+      });
     });
-
-    document.querySelectorAll("#keepSwatches .c-dot").forEach(d => d.addEventListener("click", () => {
-      selectedColor = d.dataset.color || "default";
-      document.querySelectorAll("#keepSwatches .c-dot").forEach(x => x.classList.toggle("active", x === d));
-    }));
-    document.querySelectorAll("#modalSwatches .c-dot").forEach(d => d.addEventListener("click", () => {
-      modalColor = d.dataset.color || "default";
-      document.querySelectorAll("#modalSwatches .c-dot").forEach(x => x.classList.toggle("active", x === d));
-    }));
-
-    const keepInputEl = document.getElementById("keepInput");
-    keepInputEl.addEventListener("input", () => { keepInputEl.style.height = "auto"; keepInputEl.style.height = Math.min(200, Math.max(44, keepInputEl.scrollHeight)) + "px"; });
-    keepInputEl.addEventListener("keydown", async e => {
+    document.getElementById("keepInput").addEventListener("keydown", async e => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        const txt = keepInputEl.value.trim();
+        const txt = e.target.value.trim();
         if (!txt) return;
-        keepInputEl.value = "";
-        keepInputEl.style.height = "44px";
-        document.getElementById("keepSaveState").textContent = "Saving...";
-        const saved = await postJson("/api/notes/save", { id: "", content: txt, color: selectedColor });
-        document.getElementById("keepSaveState").textContent = saved && saved.id ? "Saved" : "";
-        setTimeout(() => { document.getElementById("keepSaveState").textContent = ""; }, 1800);
-        await fetchLiveData();
+        const tag = document.getElementById("keepTagInput").value.trim();
+        e.target.value = "";
+        await postJson("/api/notes/save", { id: "", content: txt, color: keepColor, archived: false, tag });
+        await fetchData();
       }
     });
-
-    async function saveActiveNote() {
-      const btn = document.getElementById("mSaveBtn");
-      btn.disabled = true; btn.textContent = "Saving...";
-      try {
-        await postJson("/api/notes/save", { id: editNoteId, content: document.getElementById("mContent").value, color: modalColor });
-        closeNoteModal();
-        await fetchLiveData();
-      } finally { btn.disabled = false; btn.textContent = "Save"; }
+    function setNbFilter(arch) {
+      nbShowArch = arch;
+      document.getElementById("nbShowActive").classList.toggle("active-pill", !arch);
+      document.getElementById("nbShowArch").classList.toggle("active-pill", arch);
+      renderNotesTab();
     }
-    document.getElementById("mSaveBtn").addEventListener("click", saveActiveNote);
-    document.getElementById("mContent").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveActiveNote(); } });
-    document.getElementById("mDeleteBtn").addEventListener("click", async () => { if (editNoteId) { await quickDeleteNote(editNoteId); closeNoteModal(); } });
+    function renderNotesTab() {
+      const notes = (DATA.notesList || []).filter(n => !!n.archived === nbShowArch)
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+      document.getElementById("sbNoteBadge").textContent = (DATA.notesList || []).filter(n => !n.archived).length;
+      document.getElementById("notesGrid").innerHTML = notes.map(n => {
+        const cls = n.color && n.color !== "default" ? " c-" + n.color : "";
+        const tagHtml = n.tag ? '<span class="badge violet">' + esc(n.tag) + '</span>' : '';
+        const pinHtml = n.pinned ? '<span class="badge gold">PINNED</span>' : '';
+        return '<div class="note-card' + cls + '" onclick="openNoteModal(\'' + esc(n.id) + '\')"><div class="note-body">' + esc(n.content || "") + '</div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="display:flex;gap:4px;">' + pinHtml + tagHtml + '</div><span class="card-sub mono">' + esc((n.updatedAt || "").slice(5, 16)) + '</span></div></div>';
+      }).join("") || '<div class="card-sub">Press Enter in the box above to capture a note instantly.</div>';
+    }
+    function openNoteModal(id) {
+      const n = (DATA.notesList || []).find(x => x.id === id);
+      if (!n) return;
+      modalNoteId = id; modalNoteColor = n.color || "default"; modalNoteArchived = !!n.archived; modalNotePinned = !!n.pinned;
+      document.getElementById("mMetaTime").textContent = "UPDATED " + (n.updatedAt || "");
+      document.getElementById("mContent").value = n.content || "";
+      document.getElementById("mTag").value = n.tag || "";
+      document.getElementById("mPinBtn").textContent = modalNotePinned ? "Unpin" : "Pin";
+      document.getElementById("mArchBtn").textContent = modalNoteArchived ? "Unarchive" : "Archive";
+      document.querySelectorAll("#modalSwatches .swatch").forEach(s => s.classList.toggle("active", s.dataset.color === modalNoteColor));
+      document.getElementById("noteModal").classList.add("open");
+    }
+    document.querySelectorAll("#modalSwatches .swatch").forEach(s => s.addEventListener("click", () => {
+      modalNoteColor = s.dataset.color;
+      document.querySelectorAll("#modalSwatches .swatch").forEach(x => x.classList.toggle("active", x === s));
+    }));
+    function closeNoteModal() { document.getElementById("noteModal").classList.remove("open"); }
+    async function saveModalNote() {
+      await postJson("/api/notes/save", { id: modalNoteId, content: document.getElementById("mContent").value, color: modalNoteColor, archived: modalNoteArchived, tag: document.getElementById("mTag").value, pinned: modalNotePinned });
+      closeNoteModal(); await fetchData();
+    }
+    function toggleModalPin() { modalNotePinned = !modalNotePinned; document.getElementById("mPinBtn").textContent = modalNotePinned ? "Unpin" : "Pin"; }
+    async function toggleModalArchive() { await postJson("/api/notes/archive", { id: modalNoteId, archived: !modalNoteArchived }); closeNoteModal(); await fetchData(); }
+    async function deleteModalNote() { await postJson("/api/notes/delete", { id: modalNoteId }); closeNoteModal(); await fetchData(); }
+
+    // Settings & GitHub Token
+    function populateSettings() {
+      const cfg = DATA.config || {};
+      if (!document.getElementById("cfgGoal").matches(":focus")) {
+        document.getElementById("cfgGhUser").value = cfg.githubUsername || "pratik-jetani-blobstation";
+        document.getElementById("cfgGoal").value = cfg.dailyGoalHours || 8;
+        document.getElementById("cfgIdle").value = cfg.idleThresholdSeconds || 180;
+        document.getElementById("cfgDistLimit").value = cfg.dailyDistractionLimitMinutes || 35;
+        document.getElementById("cfgUiTheme").value = cfg.uiThemeMode || "obsidian-pro";
+        document.getElementById("cfgAccent").value = cfg.heatmapTheme || "anime-gear5";
+        document.getElementById("cfgGitRoots").value = (cfg.gitRepoRoots || []).join("\n");
+        document.getElementById("cfgQuiet").checked = cfg.quietBackgroundMode !== false;
+        document.getElementById("cfgWorkdays").checked = cfg.workdaysOnlyStreak !== false;
+        document.getElementById("cfgClicks").checked = cfg.trackClicks !== false;
+        document.getElementById("cfgKeys").checked = cfg.trackKeyCount !== false;
+        document.getElementById("cfgAutoUpd").checked = cfg.autoCheckUpdates !== false;
+        document.getElementById("cfgAutostart").checked = !!cfg.startWithWindows;
+      }
+      const badge = document.getElementById("cfgGhStatusBadge");
+      if (DATA.githubConnected) {
+        badge.textContent = "Token Saved (" + (DATA.githubTokenHint || "DPAPI") + ")";
+        badge.className = "badge ok";
+      } else {
+        badge.textContent = "Public Only (No Token)";
+        badge.className = "badge gold";
+      }
+      const upd = DATA.updateInfo || {};
+      document.getElementById("verTag").textContent = "v" + (DATA.appVersion || "3.0.0");
+      document.getElementById("sbVer").textContent = "v" + (DATA.appVersion || "3.0.0");
+      document.getElementById("sbUpdDot").classList.toggle("show", !!upd.updateAvailable);
+      document.getElementById("instUpdBtn").style.display = upd.updateAvailable ? "inline-flex" : "none";
+      document.getElementById("updStatus").textContent = upd.updateAvailable
+        ? ("Update ready: v" + upd.latestVersion)
+        : (upd.error ? ("Check note: " + upd.error) : ("Running latest v" + (DATA.appVersion || "3.0.0")));
+    }
 
     document.getElementById("saveCfgBtn").addEventListener("click", async () => {
       await postJson("/api/config", {
-        dailyGoalHours: Number(document.getElementById("cfgGoal").value) || 8,
-        idleThresholdSeconds: Number(document.getElementById("cfgIdle").value) || 180,
-        distractionNudgeMinutes: Number(document.getElementById("cfgNudgeMin").value) || 10,
-        heatmapTheme: document.getElementById("cfgTheme").value,
+        githubUsername: document.getElementById("cfgGhUser").value.trim() || "pratik-jetani-blobstation",
+        dailyGoalHours: parseFloat(document.getElementById("cfgGoal").value) || 8,
+        idleThresholdSeconds: parseInt(document.getElementById("cfgIdle").value, 10) || 180,
+        dailyDistractionLimitMinutes: parseInt(document.getElementById("cfgDistLimit").value, 10) || 35,
+        uiThemeMode: document.getElementById("cfgUiTheme").value,
+        heatmapTheme: document.getElementById("cfgAccent").value,
         gitRepoRootsText: document.getElementById("cfgGitRoots").value,
+        quietBackgroundMode: document.getElementById("cfgQuiet").checked,
         workdaysOnlyStreak: document.getElementById("cfgWorkdays").checked,
-        enableDistractionNudge: document.getElementById("cfgNudge").checked,
-        enableAmbientFx: document.getElementById("cfgFx").checked,
         trackClicks: document.getElementById("cfgClicks").checked,
         trackKeyCount: document.getElementById("cfgKeys").checked,
         autoCheckUpdates: document.getElementById("cfgAutoUpd").checked,
         startWithWindows: document.getElementById("cfgAutostart").checked
       });
       document.getElementById("saveMsg").textContent = "Saved";
-      settingsLoaded = false;
-      fetchLiveData();
+      setTimeout(() => document.getElementById("saveMsg").textContent = "", 2500);
+      await fetchData();
     });
 
-    async function runUpdateInstall() {
-      document.getElementById("updStatus").textContent = "Downloading and installing update...";
-      const res = await postJson("/api/update/install");
-      if (!res.ok) document.getElementById("updStatus").textContent = res.error || "Update failed.";
+    async function saveGitHubToken() {
+      const tok = document.getElementById("cfgGhToken").value.trim();
+      const user = document.getElementById("cfgGhUser").value.trim() || "pratik-jetani-blobstation";
+      await postJson("/api/config", { githubUsername: user });
+      if (!tok) { document.getElementById("ghTokenMsg").textContent = "Username saved & syncing..."; await syncGitHubNow(); return; }
+      document.getElementById("ghTokenMsg").textContent = "Encrypting & syncing...";
+      const res = await postJson("/api/github/token", { token: tok });
+      document.getElementById("cfgGhToken").value = "";
+      document.getElementById("ghTokenMsg").textContent = res.connected ? "Connected & synced!" : "Updated";
+      await fetchData();
     }
-    document.getElementById("topUpdateBtn").addEventListener("click", () => switchTab("settings"));
+    async function clearGitHubToken() {
+      await postJson("/api/github/token", { token: "" });
+      document.getElementById("ghTokenMsg").textContent = "Token removed (Public mode)";
+      await fetchData();
+    }
+    async function syncGitHubNow() {
+      const btn = document.getElementById("ghSyncBtn");
+      btn.textContent = "Syncing...";
+      await postJson("/api/github/sync", {});
+      btn.textContent = "Sync GitHub";
+      await fetchData();
+    }
+
+    // Actions & Modals
+    async function manualRefresh() {
+      const b = document.getElementById("syncBtn"); b.textContent = "...";
+      await postJson("/api/git/refresh", {});
+      await fetchData();
+      b.textContent = "Sync";
+    }
+    async function startSprintPrompt(mins) { await postJson("/api/sprint/start", { minutes: mins || 50 }); await fetchData(); }
+    async function toggleQuickSprint() {
+      if (DATA && DATA.sprint && DATA.sprint.active) await postJson("/api/sprint/stop", {});
+      else await postJson("/api/sprint/start", { minutes: 50 });
+      await fetchData();
+    }
+    function openOfflineModal(startHHMM) {
+      document.getElementById("offStart").value = startHHMM || "";
+      document.getElementById("offlineModal").classList.add("open");
+    }
+    function closeOfflineModal() { document.getElementById("offlineModal").classList.remove("open"); }
+    async function submitOfflineEntry() {
+      await postJson("/api/offline/log", {
+        activity: document.getElementById("offAct").value,
+        category: document.getElementById("offCat").value,
+        project: document.getElementById("offProj").value,
+        minutes: parseInt(document.getElementById("offMin").value, 10) || 30,
+        startHHMM: document.getElementById("offStart").value
+      });
+      closeOfflineModal(); await fetchData();
+    }
+    function copyEodStandup() {
+      const days = (DATA && DATA.days) || [];
+      const t = days.find(d => d.date === DATA.todayStr) || days[days.length - 1];
+      const txt = (t && t.report && t.report.eodSummary) || "No worklog summary yet.";
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    function copyWrappedCard() {
+      const wi = (DATA && DATA.weeklyInsights) || {};
+      const gh = (DATA && DATA.githubActivity && DATA.githubActivity.stats) || {};
+      const md = "## Upskill Weekly Scorecard\n- Active Time (7d): " + fmtDur(wi.weekActiveSec || 0) + "\n- Top App: " + (wi.topApp || "—") + "\n- GitHub Commits (Yr): " + (gh.totalCommitsYear || 0) + " · Open PRs: " + (gh.openPrsCount || 0);
+      navigator.clipboard.writeText(md).catch(() => {});
+    }
+
+    // Updates
     document.getElementById("chkUpdBtn").addEventListener("click", async () => {
       document.getElementById("updStatus").textContent = "Checking GitHub Releases...";
-      const info = await postJson("/api/update/check");
+      const info = await postJson("/api/update/check", {});
       if (DATA) DATA.updateInfo = info;
-      populateSettingsForm();
+      populateSettings();
     });
-    document.getElementById("instUpdBtn").addEventListener("click", runUpdateInstall);
+    document.getElementById("instUpdBtn").addEventListener("click", async () => {
+      document.getElementById("updStatus").textContent = "Downloading & launching installer...";
+      const res = await postJson("/api/update/install", {});
+      if (!res.ok) document.getElementById("updStatus").textContent = res.error || "Update failed";
+    });
 
-    const _uTab = new URLSearchParams(window.location.search).get("tab");
-    if (_uTab && document.querySelector('.tab-btn[data-tab="' + _uTab + '"]')) switchTab(_uTab);
-    fetchLiveData();
-    setInterval(fetchLiveData, 4000);
+    // Ctrl+K & Ctrl+B
+    const CMD_ITEMS = [
+      { label: "Go to Home Command Center", run: () => switchTab("home") },
+      { label: "Go to GitHub Studio", run: () => switchTab("github") },
+      { label: "Go to Timeline & Daily Audit", run: () => switchTab("report") },
+      { label: "Go to Projects & Export", run: () => switchTab("projects") },
+      { label: "Go to Notebook", run: () => switchTab("notebook") },
+      { label: "Go to Settings", run: () => switchTab("settings") },
+      { label: "Log Offline Activity (+ Offline)", run: () => openOfflineModal("") },
+      { label: "Start 50m Focus Sprint", run: () => startSprintPrompt(50) },
+      { label: "Sync GitHub Now", run: () => syncGitHubNow() },
+      { label: "Copy EOD Standup to Clipboard", run: () => copyEodStandup() },
+      { label: "Toggle Sidebar Collapse (Ctrl+B)", run: () => document.getElementById("sbToggleBtn").click() }
+    ];
+    function openCmdPalette() {
+      document.getElementById("cmdInput").value = "";
+      renderCmdList();
+      document.getElementById("cmdModal").classList.add("open");
+      setTimeout(() => document.getElementById("cmdInput").focus(), 30);
+    }
+    function closeCmdPalette() { document.getElementById("cmdModal").classList.remove("open"); }
+    function renderCmdList() {
+      const q = (document.getElementById("cmdInput").value || "").trim().toLowerCase();
+      const repos = ((DATA && DATA.githubActivity && DATA.githubActivity.repos) || []).slice(0, 8)
+        .map(r => ({ label: "Open Repo: " + r.fullName, run: () => window.open(r.htmlUrl, "_blank") }));
+      const all = CMD_ITEMS.concat(repos).filter(c => !q || c.label.toLowerCase().includes(q));
+      window._cmdList = all;
+      document.getElementById("cmdList").innerHTML = all.slice(0, 10).map((c, idx) =>
+        '<div class="cmd-item" onclick="window._cmdList[' + idx + '].run();closeCmdPalette()"><span>' + esc(c.label) + '</span><span class="kbd">Run</span></div>'
+      ).join("");
+    }
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdPalette(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); document.getElementById("sbToggleBtn").click(); }
+      else if (e.key === "Escape") { closeCmdPalette(); closeOfflineModal(); closeNoteModal(); }
+    });
+
+    async function fetchData() {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/data");
+        DATA = await res.json();
+        const cfg = DATA.config || {};
+        applyTheme(cfg);
+        if (cfg.sidebarCollapsed) applySidebarState(true);
+        else { try { if (localStorage.getItem("upskill_sb_collapsed") === "1") applySidebarState(true); } catch {} }
+        document.getElementById("liveBadge").textContent = "Live · " + (DATA.generatedAt || "").slice(11, 19);
+        renderHome();
+        renderReportTab();
+        renderGitHubTab();
+        renderProjectsTab();
+        renderNotesTab();
+        populateSettings();
+      } catch (err) { console.error(err); }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) fetchData();
+    });
+
+    (function init() {
+      try { if (localStorage.getItem("upskill_sb_collapsed") === "1") applySidebarState(true); } catch {}
+      const p = new URLSearchParams(window.location.search);
+      const t = p.get("tab");
+      if (t && TAB_TITLES[t]) switchTab(t);
+      fetchData();
+      pollTimer = setInterval(fetchData, 6000);
+    })();
   </script>
 </body>
 </html>

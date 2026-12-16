@@ -14,6 +14,8 @@ namespace WorklogDesktop
         [STAThread]
         private static void Main(string[] args)
         {
+            NativeWin32.EnableHighDpiAwareness();
+
             bool runOnce = false;
             bool minimized = false;
             bool noMutex = false;

@@ -34,9 +34,10 @@ namespace WorklogDesktop
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open Upskill", null, delegate { OpenDashboardWindow(""); });
-            trayMenu.Items.Add("Today's Daily Report", null, delegate { OpenDashboardWindow("report"); });
-            trayMenu.Items.Add("Quick Note (Google Notes)", null, delegate { OpenDashboardWindow("notebook"); });
-            trayMenu.Items.Add("Start 50m Focus Sprint", null, delegate { _engine.StartSprint(50, ""); _tray.ShowBalloonTip(3000, "50m Focus Sprint Started", "Stay locked in! Notification in 50 minutes.", ToolTipIcon.Info); });
+            trayMenu.Items.Add("GitHub Studio", null, delegate { OpenDashboardWindow("github"); });
+            trayMenu.Items.Add("Timeline & Daily Audit", null, delegate { OpenDashboardWindow("report"); });
+            trayMenu.Items.Add("Notebook", null, delegate { OpenDashboardWindow("notebook"); });
+            trayMenu.Items.Add("Start 50m Focus Sprint", null, delegate { _engine.StartSprint(50, ""); });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("Check for Updates", null, delegate { OnCheckUpdates(); });
             trayMenu.Items.Add("Export CSV", null, delegate { OnExportCsv(); });
@@ -56,7 +57,9 @@ namespace WorklogDesktop
             {
                 try
                 {
-                    if (_tray != null) _tray.ShowBalloonTip(5000, title, body, ToolTipIcon.Info);
+                    AppConfig cfg = _engine.GetConfigCopy();
+                    if (cfg != null && cfg.quietBackgroundMode) return;
+                    if (_tray != null) _tray.ShowBalloonTip(4000, title, body, ToolTipIcon.Info);
                 }
                 catch { }
             };

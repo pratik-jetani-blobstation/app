@@ -5,8 +5,16 @@ namespace WorklogDesktop
 {
     public static class AppInfo
     {
-        public const string Version = "2.1.1";
+        public const string Version = "3.0.0";
         public const string RepoSlug = "pratik-jetani-blobstation/app";
+    }
+
+    public class ProjectRule
+    {
+        public string name { get; set; }
+        public string matchPattern { get; set; }
+        public string category { get; set; }
+        public string color { get; set; }
     }
 
     public class AppConfig
@@ -25,10 +33,16 @@ namespace WorklogDesktop
         public int distractionNudgeMinutes { get; set; }
         public bool enableAmbientFx { get; set; }
         public string heatmapTheme { get; set; }
+        public string githubUsername { get; set; }
+        public bool quietBackgroundMode { get; set; }
+        public string uiThemeMode { get; set; }
+        public bool sidebarCollapsed { get; set; }
+        public int dailyDistractionLimitMinutes { get; set; }
         public int preferredPort { get; set; }
         public List<string> ignoredApps { get; set; }
         public List<string> ignoredTitleKeywords { get; set; }
         public List<string> gitRepoRoots { get; set; }
+        public List<ProjectRule> projectRules { get; set; }
         public Dictionary<string, string> appAliases { get; set; }
         public Dictionary<string, string> appCategories { get; set; }
 
@@ -44,10 +58,15 @@ namespace WorklogDesktop
             trackKeyCount = true;
             startWithWindows = false;
             autoCheckUpdates = true;
-            enableDistractionNudge = true;
+            enableDistractionNudge = false;
             distractionNudgeMinutes = 10;
             enableAmbientFx = false;
             heatmapTheme = "anime-gear5";
+            githubUsername = "pratik-jetani-blobstation";
+            quietBackgroundMode = true;
+            uiThemeMode = "obsidian-pro";
+            sidebarCollapsed = false;
+            dailyDistractionLimitMinutes = 35;
             preferredPort = 48210;
             ignoredApps = new List<string>
             {
@@ -57,6 +76,12 @@ namespace WorklogDesktop
             };
             ignoredTitleKeywords = new List<string> { "InPrivate", "Incognito", "1Password", "Bitwarden", "KeePass" };
             gitRepoRoots = new List<string>();
+            projectRules = new List<ProjectRule>
+            {
+                new ProjectRule { name = "Upskill Studio", matchPattern = "worklog|upskill|pratik-jetani-blobstation/app", category = "Coding & DevTools", color = "#8b5cf6" },
+                new ProjectRule { name = "HRMS Platform", matchPattern = "hrms|blob_assets", category = "Coding & DevTools", color = "#38bdf8" },
+                new ProjectRule { name = "Intern Training", matchPattern = "interntraining|testing", category = "Coding & DevTools", color = "#34d399" }
+            };
             appAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "Code", "VS Code" },
