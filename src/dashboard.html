@@ -727,8 +727,10 @@
                   <input type="password" id="cfgGhToken" placeholder="ghp_... (leave blank to keep existing, or type new)" />
                 </div>
               </div>
-              <div class="card-sub" style="margin-top:8px;">
-                How to get one: open <span class="mono">github.com/settings/tokens/new</span> &rarr; check <strong>repo</strong> + <strong>read:user</strong> + <strong>workflow</strong> &rarr; paste above.
+              <div class="card-sub" style="margin-top:8px;line-height:1.55;">
+                <strong>100% Read-Only Sync:</strong> Upskill never writes, commits, or modifies workflows on GitHub.<br/>
+                • <strong>Strict Read-Only (Fine-Grained PAT):</strong> <span class="mono">github.com/settings/tokens?type=beta</span> &rarr; All repos &rarr; set <strong>Actions, Contents, Issues, Metadata, Pull requests</strong> to <strong>Read-only</strong>.<br/>
+                • <strong>Multi-Org / Assigned (Classic PAT):</strong> <span class="mono">github.com/settings/tokens/new</span> &rarr; check only <strong>repo</strong> + <strong>read:user</strong> + <strong>read:org</strong> (leave <em>workflow</em> &amp; all write/delete scopes unchecked).
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
                 <button class="btn sm primary" onclick="saveGitHubToken()">Save Token &amp; Sync</button>
