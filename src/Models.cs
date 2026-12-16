@@ -5,8 +5,8 @@ namespace WorklogDesktop
 {
     public static class AppInfo
     {
-        public const string Version = "2.0.0";
-        public const string RepoSlug = "pratik-blob/app";
+        public const string Version = "2.1.0";
+        public const string RepoSlug = "pratik-jetani-blobstation/app";
     }
 
     public class AppConfig
@@ -28,6 +28,7 @@ namespace WorklogDesktop
         public int preferredPort { get; set; }
         public List<string> ignoredApps { get; set; }
         public List<string> ignoredTitleKeywords { get; set; }
+        public List<string> gitRepoRoots { get; set; }
         public Dictionary<string, string> appAliases { get; set; }
         public Dictionary<string, string> appCategories { get; set; }
 
@@ -55,6 +56,7 @@ namespace WorklogDesktop
                 "copilotapphost", "ApplicationFrameHost", "StartMenuExperienceHost", "TextInputHost"
             };
             ignoredTitleKeywords = new List<string> { "InPrivate", "Incognito", "1Password", "Bitwarden", "KeePass" };
+            gitRepoRoots = new List<string>();
             appAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "Code", "VS Code" },

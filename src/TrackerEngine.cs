@@ -48,6 +48,8 @@ namespace WorklogDesktop
         private string _lastWorkProject = "";
         private int _distractionStreakSec;
         private bool _nudgeSentForStreak;
+        private DateTime _lastGitScanUtc = DateTime.MinValue;
+        private Dictionary<string, object> _gitSnapshot = new Dictionary<string, object>();
 
         private int _pendingLeftClicks;
         private int _pendingRightClicks;
@@ -83,9 +85,14 @@ namespace WorklogDesktop
                 SystemEvents.SessionEnding += OnSessionEnding;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
+                    RefreshGitSnapshot();
                     Thread.Sleep(4000);
                     if (_config.autoCheckUpdates) CheckUpdatesNow();
                 });
+            }
+            else
+            {
+                RefreshGitSnapshot();
             }
 
             SampleOnce();
@@ -241,6 +248,19 @@ namespace WorklogDesktop
             return DailyReportAnalyzer.ResolveEffectiveCategory(_config, appName, "");
         }
 
+        public Dictionary<string, object> RefreshGitSnapshot()
+        {
+            AppConfig cfg;
+            lock (_lock) { cfg = GetConfigCopy(); }
+            var snap = GitActivityScanner.ScanToday(cfg);
+            lock (_lock)
+            {
+                _gitSnapshot = snap;
+                _lastGitScanUtc = DateTime.UtcNow;
+            }
+            return snap;
+        }
+
         public NoteItem SaveNoteItem(string id, string content, string color, bool? archived)
         {
             string nowIso = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
@@ -382,6 +402,17 @@ namespace WorklogDesktop
                     if (dm >= 3 && dm <= 60) _config.distractionNudgeMinutes = dm;
                 }
                 if (incoming.ContainsKey("enableAmbientFx")) _config.enableAmbientFx = Convert.ToBoolean(incoming["enableAmbientFx"]);
+                if (incoming.ContainsKey("gitRepoRootsText"))
+                {
+                    string rawRoots = Convert.ToString(incoming["gitRepoRootsText"]) ?? "";
+                    var roots = new List<string>();
+                    foreach (string line in rawRoots.Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string tr = line.Trim();
+                        if (!string.IsNullOrEmpty(tr)) roots.Add(tr);
+                    }
+                    _config.gitRepoRoots = roots;
+                }
                 if (incoming.ContainsKey("heatmapTheme"))
                 {
                     string t = Convert.ToString(incoming["heatmapTheme"]);
@@ -480,6 +511,8 @@ namespace WorklogDesktop
             int sprintRemainingSec = 0, sprintTotalMin = 50;
             string sprintLabel;
 
+            Dictionary<string, object> gitSnap;
+
             lock (_lock)
             {
                 todayStr = _currentDate;
@@ -492,6 +525,7 @@ namespace WorklogDesktop
                 sprintTotalMin = _sprintDurationMin;
                 sprintLabel = _sprintLabel ?? "Deep Work";
                 if (_sprintActive) sprintRemainingSec = Math.Max(0, (int)Math.Ceiling((_sprintEndUtc - DateTime.UtcNow).TotalSeconds));
+                gitSnap = _gitSnapshot ?? new Dictionary<string, object>();
             }
 
             StreakSummary streaks = StorageService.ComputeStreaks(days, cfg.dailyGoalHours, todayStr, cfg.workdaysOnlyStreak);
@@ -543,7 +577,7 @@ namespace WorklogDesktop
                     { "windows", wins },
                     { "hourly", d.hourly },
                     { "timeline", d.timeline },
-                    { "report", DailyReportAnalyzer.Analyze(d, cfg, notes) }
+                    { "report", DailyReportAnalyzer.Analyze(d, cfg, notes, string.Equals(d.date, todayStr, StringComparison.Ordinal) ? gitSnap : null) }
                 });
             }
 
@@ -577,6 +611,7 @@ namespace WorklogDesktop
                 { "notesList", notes },
                 { "sprint", sprintObj },
                 { "liveNow", liveNowObj },
+                { "gitActivity", gitSnap },
                 { "weeklyInsights", DailyReportAnalyzer.BuildWeeklyInsights(days, cfg, todayStr) },
                 { "days", serializedDays }
             };
@@ -610,6 +645,11 @@ namespace WorklogDesktop
             {
                 SaveNow();
                 _lastSaveUtc = utcNow;
+            }
+            if ((utcNow - _lastGitScanUtc).TotalSeconds >= 90)
+            {
+                _lastGitScanUtc = utcNow;
+                ThreadPool.QueueUserWorkItem(delegate { RefreshGitSnapshot(); });
             }
             if (_config.autoCheckUpdates && _lastUpdateCheckUtc != DateTime.MinValue && (utcNow - _lastUpdateCheckUtc).TotalHours >= 6)
             {

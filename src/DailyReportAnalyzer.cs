@@ -167,6 +167,11 @@ namespace WorklogDesktop
 
         public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg, List<NoteItem> notes)
         {
+            return Analyze(d, cfg, notes, null);
+        }
+
+        public static Dictionary<string, object> Analyze(DailySummary d, AppConfig cfg, List<NoteItem> notes, Dictionary<string, object> gitActivity)
+        {
             var result = new Dictionary<string, object>();
             if (d == null) return result;
 
@@ -429,13 +434,24 @@ namespace WorklogDesktop
             }
 
             var improvements = BuildImprovementSteps(d, officeActive, officeProductive, officeWaste, officeLongIdle, officeSwitches, preOfficeActive, postOfficeActive, topWaster, topWasterSec);
-            string eodSummary = BuildEodSummary(d, focusScore, officeProductive, projectList, notes);
+            string eodSummary = BuildEodSummary(d, focusScore, officeProductive, projectList, notes, gitActivity);
+
+            int upskillSec = 0;
+            foreach (KeyValuePair<string, int> kv in catTotals)
+            {
+                if (IsCoreProductiveCategory(kv.Key)) upskillSec += kv.Value;
+            }
+            int upskillPct = d.activeSeconds > 0 ? (int)Math.Round(Math.Min(100.0, (upskillSec * 100.0) / d.activeSeconds)) : 0;
+
+            var worklogFeed = BuildWorklogFeed(d, cfg, gitActivity);
 
             result["date"] = d.date;
             result["bootLabel"] = ShortTime(d.bootTime);
             result["firstSeenLabel"] = ShortTime(d.firstSeen);
             result["endLabel"] = ShortTime(!string.IsNullOrEmpty(d.shutdownTime) ? d.shutdownTime : d.lastSeen);
             result["focusScore"] = focusScore;
+            result["upskillSec"] = upskillSec;
+            result["upskillPct"] = upskillPct;
             result["deepWorkBlocks"] = deepWorkBlocks;
             result["longestDeepBlockSec"] = longestDeepBlockSec;
             result["officeActiveSec"] = officeActive;
@@ -459,15 +475,91 @@ namespace WorklogDesktop
             result["wasteItems"] = wasteItems;
             result["hourlyBreakdown"] = hourlyBreakdown;
             result["improvements"] = improvements;
+            result["worklogFeed"] = worklogFeed;
             result["eodSummary"] = eodSummary;
             return result;
         }
 
-        private static string BuildEodSummary(DailySummary d, int focusScore, int officeProductive, List<Dictionary<string, object>> projects, List<NoteItem> notes)
+        private static List<Dictionary<string, object>> BuildWorklogFeed(DailySummary d, AppConfig cfg, Dictionary<string, object> gitActivity)
+        {
+            var feed = new List<Dictionary<string, object>>();
+            if (d.timeline != null)
+            {
+                foreach (TimelineEntry e in d.timeline)
+                {
+                    if (e.type == "event" && !string.IsNullOrEmpty(e.label) &&
+                        (e.label.StartsWith("Sprint", StringComparison.OrdinalIgnoreCase) || e.label.StartsWith("Laptop", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        feed.Add(new Dictionary<string, object>
+                        {
+                            { "time", ShortTime(e.start) },
+                            { "kind", "milestone" },
+                            { "title", e.label },
+                            { "detail", "" }
+                        });
+                    }
+                    else if (e.type == "app" && e.seconds >= 600)
+                    {
+                        string cat = ResolveEffectiveCategory(cfg, e.app, e.title);
+                        if (IsCoreProductiveCategory(cat))
+                        {
+                            string proj = ExtractProjectName(e.app, e.title);
+                            feed.Add(new Dictionary<string, object>
+                            {
+                                { "time", ShortTime(e.start) },
+                                { "kind", "focus" },
+                                { "title", (string.IsNullOrEmpty(proj) ? e.app : proj) + " (" + FmtDur(e.seconds) + ")" },
+                                { "detail", cat + " · " + ShortTime(e.start) + " → " + ShortTime(e.end) }
+                            });
+                        }
+                    }
+                }
+            }
+            if (gitActivity != null && gitActivity.ContainsKey("commits"))
+            {
+                var commits = gitActivity["commits"] as List<Dictionary<string, object>>;
+                if (commits != null)
+                {
+                    foreach (var c in commits)
+                    {
+                        feed.Add(new Dictionary<string, object>
+                        {
+                            { "time", (string)c["time"] },
+                            { "kind", "commit" },
+                            { "title", c["repo"] + " · " + c["message"] },
+                            { "detail", c["branch"] + " (" + c["hash"] + ")" }
+                        });
+                    }
+                }
+            }
+            feed.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                return string.Compare((string)b["time"], (string)a["time"], StringComparison.Ordinal);
+            });
+            if (feed.Count > 24) feed = feed.GetRange(0, 24);
+            return feed;
+        }
+
+        private static string BuildEodSummary(DailySummary d, int focusScore, int officeProductive, List<Dictionary<string, object>> projects, List<NoteItem> notes, Dictionary<string, object> gitActivity)
         {
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Worklog EOD Summary · " + d.date);
+            sb.AppendLine("Upskill EOD Worklog · " + d.date);
             sb.AppendLine("- Active Focus (9–8): " + FmtDur(officeProductive) + " (" + focusScore + "% Focus Score)");
+            if (gitActivity != null && gitActivity.ContainsKey("totalCommitsToday"))
+            {
+                int tc = (int)gitActivity["totalCommitsToday"];
+                int tp = (int)gitActivity["totalPushedToday"];
+                if (tc > 0)
+                {
+                    sb.AppendLine("- Git Worklog: " + tc + " commits (" + tp + " pushed)");
+                    var commits = gitActivity["commits"] as List<Dictionary<string, object>>;
+                    if (commits != null)
+                    {
+                        for (int i = 0; i < Math.Min(4, commits.Count); i++)
+                            sb.AppendLine("  • [" + commits[i]["repo"] + "] " + commits[i]["message"]);
+                    }
+                }
+            }
             if (projects.Count > 0)
             {
                 sb.AppendLine("- Projects Worked:");

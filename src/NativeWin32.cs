@@ -58,6 +58,24 @@ namespace WorklogDesktop
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern IntPtr LoadLibrary(string lpFileName);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        public static void ApplyDarkTitleBar(IntPtr hwnd, int colorRefBgr)
+        {
+            try
+            {
+                int useDark = 1;
+                DwmSetWindowAttribute(hwnd, 20, ref useDark, 4);  // DWMWA_USE_IMMERSIVE_DARK_MODE
+                DwmSetWindowAttribute(hwnd, 19, ref useDark, 4);  // pre-20H1 fallback
+                DwmSetWindowAttribute(hwnd, 35, ref colorRefBgr, 4); // DWMWA_CAPTION_COLOR (Win11+)
+            }
+            catch { }
+        }
+
         [DllImport("kernel32.dll")]
         public static extern ulong GetTickCount64();
 

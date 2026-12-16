@@ -226,6 +226,11 @@ namespace WorklogDesktop
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
                 return;
             }
+            if (method == "POST" && path == "/api/git/refresh")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.RefreshGitSnapshot()));
+                return;
+            }
             if (method == "POST" && path == "/api/update/check")
             {
                 SendResponse(stream, "200 OK", "application/json; charset=utf-8", _engine.CheckUpdatesJson());

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,6 +9,7 @@ namespace WorklogDesktop
     internal static class Program
     {
         public const string OpenSignalName = @"Local\WorklogDesktop_OpenUI";
+        private static string _wv2BinDir = "";
 
         [STAThread]
         private static void Main(string[] args)
@@ -51,13 +53,14 @@ namespace WorklogDesktop
                 return;
             }
 
+            EnsureWebView2RuntimeDeps();
+
             bool createdNew;
             string mutexName = noMutex ? (@"Local\WorklogDesktop_Test_" + Guid.NewGuid().ToString("N")) : @"Local\WorklogDesktop_SingleInstance";
             using (Mutex mutex = new Mutex(true, mutexName, out createdNew))
             {
                 if (!createdNew)
                 {
-                    // App already running in background: signal it to pop open the full Dashboard UI
                     try
                     {
                         using (EventWaitHandle evt = EventWaitHandle.OpenExisting(OpenSignalName))
@@ -80,6 +83,53 @@ namespace WorklogDesktop
 
                 Application.Run(new MainForm(engine, server, minimized));
             }
+        }
+
+        private static void EnsureWebView2RuntimeDeps()
+        {
+            try
+            {
+                _wv2BinDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "WorklogDesktop", "wv2_bin");
+                Directory.CreateDirectory(_wv2BinDir);
+
+                string[] files = new[]
+                {
+                    "Microsoft.Web.WebView2.Core.dll",
+                    "Microsoft.Web.WebView2.WinForms.dll",
+                    "WebView2Loader.dll"
+                };
+
+                Assembly asm = Assembly.GetExecutingAssembly();
+                foreach (string f in files)
+                {
+                    string target = Path.Combine(_wv2BinDir, f);
+                    using (Stream s = asm.GetManifestResourceStream("WorklogDesktop." + f))
+                    {
+                        if (s == null) continue;
+                        if (!File.Exists(target) || new FileInfo(target).Length != s.Length)
+                        {
+                            using (FileStream fs = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.Read))
+                            {
+                                s.CopyTo(fs);
+                            }
+                        }
+                    }
+                }
+
+                string loader = Path.Combine(_wv2BinDir, "WebView2Loader.dll");
+                if (File.Exists(loader)) NativeWin32.LoadLibrary(loader);
+
+                AppDomain.CurrentDomain.AssemblyResolve += delegate(object sender, ResolveEventArgs ra)
+                {
+                    string name = new AssemblyName(ra.Name).Name + ".dll";
+                    string candidate = Path.Combine(_wv2BinDir, name);
+                    if (File.Exists(candidate)) return Assembly.LoadFrom(candidate);
+                    return null;
+                };
+            }
+            catch { }
         }
     }
 }

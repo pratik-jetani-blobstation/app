@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Worklog — Studio</title>
+  <title>Upskill</title>
   <style>
     :root {
       --bg: #09090e;
-      --surface: rgba(17, 17, 25, 0.88);
+      --surface: rgba(17, 17, 25, 0.9);
       --surface-solid: #111119;
-      --surface-2: #171722;
+      --surface-2: #171723;
       --border: rgba(255, 255, 255, 0.08);
       --border-glow: rgba(139, 92, 246, 0.42);
       --text: #f4f4f8;
@@ -41,18 +41,8 @@
       --l1: #064e3b; --l2: #047857; --l3: #10b981; --l4: #6ee7b7;
       --border-glow: rgba(52, 211, 153, 0.42); --ambient: rgba(16, 185, 129, 0.14);
     }
-    body.light {
-      --bg: #f5f5fa;
-      --surface: rgba(255, 255, 255, 0.94);
-      --surface-solid: #ffffff;
-      --surface-2: #efeff6;
-      --border: #e2e2ee;
-      --text: #14141f;
-      --muted: #64647a;
-      --l0: #e8e7f4;
-      --ambient: rgba(124, 58, 237, 0.08);
-    }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
+    *::-webkit-scrollbar { width: 0; height: 0; display: none; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
@@ -72,13 +62,12 @@
     .topbar {
       position: sticky; top: 0; z-index: 40;
       backdrop-filter: blur(18px);
-      background: rgba(9, 9, 14, 0.84);
+      background: rgba(9, 9, 14, 0.86);
       border-bottom: 1px solid var(--border);
       padding: 10px 24px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
-    body.light .topbar { background: rgba(245, 245, 250, 0.9); }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
     .p-logo {
       width: 28px; height: 28px; border-radius: 8px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
@@ -103,7 +92,7 @@
       border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-family: inherit;
       display: inline-flex; align-items: center; gap: 6px;
     }
-    .ctl, select { cursor: pointer; font-weight: 500; transition: border-color 0.15s ease, transform 0.12s ease; text-decoration: none; }
+    .ctl, select { cursor: pointer; font-weight: 500; transition: border-color 0.15s ease; text-decoration: none; }
     .ctl:hover, select:hover { border-color: var(--border-glow); }
     .ctl.primary {
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
@@ -111,93 +100,110 @@
     }
     .ctl.danger { border-color: rgba(251, 113, 133, 0.35); color: var(--danger); }
 
-    .container { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 20px 24px 36px; }
+    .container { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 18px 24px 36px; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; animation: rise 0.2s ease; }
     @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
     .bento {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px 20px;
-      margin-bottom: 16px;
-      transition: border-color 0.18s ease;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; transition: border-color 0.18s ease;
     }
     .bento:hover { border-color: var(--border-glow); }
-    .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    .card-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .card-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; margin: 0; display: flex; align-items: center; gap: 8px; }
     .card-sub { font-size: 12px; color: var(--muted); }
     .dot-tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); text-transform: uppercase; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
     .heatmap-scroll { overflow-x: auto; }
 
     /* Asymmetric 2:1 Hero Split */
-    .hero-split {
-      display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px;
-    }
+    .hero-split { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
     @media (max-width: 920px) { .hero-split { grid-template-columns: 1fr; } }
-    .ribbon-bar {
-      display: flex; height: 26px; border-radius: 10px; overflow: hidden;
-      background: var(--surface-2); border: 1px solid var(--border);
-    }
-    .rb-seg { height: 100%; min-width: 3px; cursor: pointer; transition: opacity 0.15s; }
+    .ribbon-bar { display: flex; height: 24px; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
+    .rb-seg { height: 100%; min-width: 3px; cursor: pointer; }
     .rb-seg:hover { opacity: 0.85; }
-    .proj-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
-    .proj-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-      background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px;
-    }
+    .proj-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .proj-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; }
     .proj-pill b { color: var(--accent); font-weight: 600; }
 
     .sprint-card { display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 0; }
-    .sprint-timer { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin: 6px 0; }
+    .sprint-timer { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin: 6px 0; }
     .sprint-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
-    /* 4 KPI Strip with Corner Anime Portraits */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    /* Single KPI Strip (Home Only - Zero Duplicate Strip Elsewhere) */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
     @media (max-width: 880px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
-    .kpi-card { margin-bottom: 0; padding: 15px 18px; }
+    .kpi-card { margin-bottom: 0; padding: 14px 16px; }
     .kpi-head { display: flex; align-items: center; gap: 10px; }
-    .kpi-char {
-      width: 38px; height: 38px; border-radius: 11px; padding: 1.5px; flex: 0 0 auto;
-      background: linear-gradient(135deg, var(--accent), rgba(244, 114, 182, 0.7));
-      overflow: hidden;
-    }
+    .kpi-char { width: 38px; height: 38px; border-radius: 11px; padding: 1.5px; flex: 0 0 auto; background: linear-gradient(135deg, var(--accent), rgba(244, 114, 182, 0.7)); overflow: hidden; }
     .kpi-char img { width: 100%; height: 100%; border-radius: 9.5px; object-fit: cover; display: block; background: #0d0a1a; }
-    .kpi-tag { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
+    .kpi-tag { font-size: 10.5px; color: var(--muted); font-weight: 600; }
     .kpi-char-name { font-size: 11px; font-weight: 600; color: var(--text); opacity: 0.9; }
-    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 10px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 9px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
     .kpi-val.accent { color: var(--accent); }
     .kpi-val.gold { color: var(--gold); }
     .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; }
-    .prog-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 10px; overflow: hidden; }
-    body.light .prog-track { background: #e2e2ee; }
+    .prog-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 9px; overflow: hidden; }
     .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); border-radius: 999px; transition: width 0.3s ease; }
 
-    /* Daily Report & EOD */
+    /* Worklog Feed & Git Repos */
+    .feed-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+    .feed-row:last-child { border-bottom: none; }
+    .feed-time { color: var(--muted); font-size: 11px; min-width: 44px; padding-top: 2px; }
+    .feed-kind { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+    .fk-commit { background: rgba(52, 211, 153, 0.14); color: var(--ok); }
+    .fk-focus { background: rgba(167, 139, 250, 0.15); color: var(--accent); }
+    .fk-milestone { background: rgba(251, 191, 36, 0.15); color: var(--gold); }
+
+    /* Inline Report Summary Bar (Replaces Duplicate KPI Cards) */
+    .rep-strip {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 10px;
+    }
+    @media (max-width: 900px) { .rep-strip { grid-template-columns: repeat(2, 1fr); } }
+    .rep-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .rep-stat .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .rep-stat .numv { font-size: 18px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .rep-stat .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Action Steps & EOD */
     .step-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 760px) { .step-list { grid-template-columns: 1fr; } }
-    .step-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-    .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .step-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }
+    .step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
     .step-num { font-size: 10.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
     .step-impact { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(251, 191, 36, 0.14); color: var(--gold); }
-    .step-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .step-title { font-size: 13.5px; font-weight: 700; margin-bottom: 3px; }
     .step-detail { font-size: 12px; color: var(--muted); line-height: 1.45; }
     .row-office td:first-child { border-left: 3px solid var(--accent); padding-left: 8px; }
-    .eod-box { width: 100%; min-height: 104px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; line-height: 1.5; }
+    .eod-box { width: 100%; min-height: 106px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; line-height: 1.5; }
 
-    /* Google Keep Notes with Checklists & Color Tints */
+    /* Mon-Fri Monthly Workweek Calendar (5 Columns) */
+    .cal-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .cal-hdr { text-align: center; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; padding-bottom: 4px; }
+    .cal-tile { min-height: 62px; border-radius: 10px; padding: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+    .cal-tile:hover { border-color: var(--accent); }
+    .cal-tile.l0 { background: var(--l0); color: var(--muted); }
+    .cal-tile.l1 { background: var(--l1); color: var(--text); }
+    .cal-tile.l2 { background: var(--l2); color: #fff; }
+    .cal-tile.l3 { background: var(--l3); color: #fff; }
+    .cal-tile.l4 { background: var(--l4); color: #fff; }
+    .cal-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; }
+    .cal-hrs { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .cal-extra { font-size: 10px; opacity: 0.85; }
+    .strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); align-items: center; }
+    .pill { width: 24px; height: 24px; border-radius: 6px; font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--border); }
+    .pill.l0 { background: var(--l0); color: var(--muted); }
+    .pill.l1 { background: var(--l1); color: #fff; }
+    .pill.l2 { background: var(--l2); color: #fff; }
+    .pill.l3 { background: var(--l3); color: #fff; }
+    .pill.l4 { background: var(--l4); color: #fff; }
+
+    /* Google Notes */
     .keep-wrap { max-width: 640px; margin: 4px auto 20px; }
-    .keep-composer {
-      background: var(--surface); border: 1px solid var(--border-glow); border-radius: 16px; padding: 13px 16px;
-      box-shadow: 0 8px 28px rgba(0,0,0,0.22);
-    }
-    .keep-composer textarea {
-      width: 100%; background: transparent; border: none; outline: none; resize: none;
-      color: var(--text); font-size: 14px; line-height: 1.5; min-height: 44px; padding: 0; font-family: inherit;
-    }
+    .keep-composer { background: var(--surface); border: 1px solid var(--border-glow); border-radius: 16px; padding: 13px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.22); }
+    .keep-composer textarea { width: 100%; background: transparent; border: none; outline: none; resize: none; color: var(--text); font-size: 14px; line-height: 1.5; min-height: 44px; padding: 0; font-family: inherit; }
     .keep-hint { font-size: 11px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .swatch-row { display: inline-flex; align-items: center; gap: 6px; }
     .c-dot { width: 14px; height: 14px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.25); cursor: pointer; }
@@ -219,38 +225,14 @@
     .note-act { background: transparent; border: none; color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
     .note-act:hover { color: var(--text); background: rgba(255,255,255,0.08); }
 
-    /* Non-Overlapping Studio Quote Footer */
-    .quote-footer {
-      margin-top: 24px; padding: 12px 18px; border-radius: 14px;
-      background: var(--surface); border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-      cursor: pointer;
-    }
+    /* Bottom Quote Strip */
+    .quote-footer { margin-top: 20px; padding: 12px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; cursor: pointer; }
     .quote-left { display: flex; align-items: center; gap: 12px; }
-    .quote-avatar { width: 42px; height: 42px; border-radius: 999px; object-fit: cover; border: 1.5px solid var(--accent); background: #0d0a1a; flex: 0 0 auto; }
+    .quote-avatar { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; border: 1.5px solid var(--accent); background: #0d0a1a; flex: 0 0 auto; }
     .quote-txt { font-size: 12.5px; font-weight: 500; }
     .quote-auth { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 1px; }
 
-    /* Calendar, Tables, Modal & Helpers */
-    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
-    .cal-hdr { text-align: center; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; padding-bottom: 4px; }
-    .cal-tile { min-height: 64px; border-radius: 10px; padding: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
-    .cal-tile:hover { border-color: var(--accent); }
-    .cal-tile.l0 { background: var(--l0); color: var(--muted); }
-    .cal-tile.l1 { background: var(--l1); color: var(--text); }
-    .cal-tile.l2 { background: var(--l2); color: #fff; }
-    .cal-tile.l3 { background: var(--l3); color: #fff; }
-    .cal-tile.l4 { background: var(--l4); color: #fff; }
-    .cal-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; }
-    .cal-hrs { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .cal-extra { font-size: 10px; opacity: 0.85; }
-    .strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-    .pill { width: 24px; height: 24px; border-radius: 6px; font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--border); }
-    .pill.l0 { background: var(--l0); color: var(--muted); }
-    .pill.l1 { background: var(--l1); color: #fff; }
-    .pill.l2 { background: var(--l2); color: #fff; }
-    .pill.l3 { background: var(--l3); color: #fff; }
-    .pill.l4 { background: var(--l4); color: #fff; }
+    /* Charts, Tables, Modal & Helpers */
     .donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
     .legend-list { flex: 1 1 210px; display: flex; flex-direction: column; gap: 7px; }
     .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
@@ -266,7 +248,6 @@
     tr:hover td { background: var(--surface-2); }
     .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
     .badge-ok { background: rgba(139, 92, 246, 0.14); color: var(--accent); border: 1px solid var(--border-glow); }
-    .badge-warn { background: rgba(251, 113, 133, 0.14); color: var(--danger); border: 1px solid rgba(251, 113, 133, 0.25); }
     .badge-cat { background: rgba(139, 92, 246, 0.14); color: var(--accent); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
     .pulse-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; animation: pulse 2s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
@@ -285,8 +266,8 @@
   <div class="topbar">
     <div class="brand">
       <span class="p-logo">P<span class="p-dot"></span></span>
-      <span>Worklog</span>
-      <span id="verPill" class="badge mono badge-ok">v2.0.0</span>
+      <span>Upskill</span>
+      <span id="verPill" class="badge mono badge-ok">v2.1.0</span>
       <span id="liveBadge" class="badge badge-ok"><span class="pulse-dot"></span><span id="liveTxt">Live</span></span>
     </div>
     <div class="nav-rail">
@@ -297,8 +278,6 @@
     </div>
     <div class="controls">
       <button class="ctl primary" id="topUpdateBtn" style="display:none;"></button>
-      <button class="ctl" id="pauseBtn">Pause</button>
-      <button class="ctl" id="modeToggle">Light / Dark</button>
       <button class="ctl" id="refreshBtn">Refresh</button>
     </div>
   </div>
@@ -310,7 +289,7 @@
         <div class="bento" style="margin-bottom:0;">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Today's Live Ribbon <span class="dot-tag mono" id="ribbonSpanTag">09:00 → NOW</span></h2>
+              <h2 class="card-title">Today's Live Ribbon <span class="dot-tag mono">09:00 → NOW</span></h2>
               <div class="card-sub">Purple = Focus · Cyan = Research · Indigo = Calls · Rose = Distraction · Slate = Idle</div>
             </div>
             <span class="card-sub mono" id="heroBootInfo">Boot --:--</span>
@@ -336,28 +315,46 @@
         </div>
       </div>
 
+      <!-- Single Non-Duplicate KPI Strip -->
       <div id="home-kpis" class="kpi-grid"></div>
 
+      <!-- Worklog Chronological Feed & Git Activity -->
+      <div class="grid-2">
+        <div class="bento">
+          <div class="card-head">
+            <h2 class="card-title">Today's Worklog <span class="dot-tag mono">TIMELINE</span></h2>
+            <span class="card-sub">Commits, Focus Sprints &amp; Deep Work</span>
+          </div>
+          <div id="home-worklog" style="max-height:240px;overflow:auto;"></div>
+        </div>
+        <div class="bento">
+          <div class="card-head">
+            <h2 class="card-title">Git Repositories &amp; Pushes <span class="dot-tag mono" id="gitScanTag">LOCAL</span></h2>
+            <button class="ctl" id="scanGitBtn" style="padding:4px 10px;font-size:11.5px;">Scan Repos</button>
+          </div>
+          <div id="home-git" style="max-height:240px;overflow:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Mon-Fri Monthly Workweek Graph (Sat/Sun Shown Strictly as Extra Outside Streak) -->
       <div class="bento">
         <div class="card-head">
-          <h2 class="card-title">52-Week Activity <span class="dot-tag mono" id="gh-sub">STREAK GRID</span></h2>
-          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
-            Less
-            <span class="pill l0" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l1" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l2" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l3" style="width:11px;height:11px;cursor:default;"></span>
-            <span class="pill l4" style="width:11px;height:11px;cursor:default;"></span>
-            More
+          <div>
+            <h2 class="card-title">Monthly Workweek (Mon–Fri) <span class="dot-tag mono" id="calTag">MONTH</span></h2>
+            <div class="card-sub">Mon–Fri counts toward streak goal · Sat &amp; Sun logged as optional +Extra</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="weekendExtraBadge" class="badge badge-ok" style="display:none;"></span>
+            <select id="monthSelect"></select>
           </div>
         </div>
-        <div id="gh-heatmap" class="heatmap-scroll"></div>
+        <div id="home-cal"></div>
       </div>
 
       <div class="grid-2">
         <div class="bento">
           <div class="card-head">
-            <h2 class="card-title">14-Day Trend <span class="dot-tag mono">ACTIVE + OVERTIME</span></h2>
+            <h2 class="card-title">14-Day Trend <span class="dot-tag mono">ACTIVE + EXTRA</span></h2>
             <span class="card-sub">Gold = beyond daily target</span>
           </div>
           <div id="home-bar"></div>
@@ -373,10 +370,18 @@
 
       <div class="bento">
         <div class="card-head">
-          <h2 class="card-title">Monthly Streak Calendar <span class="dot-tag mono" id="calTag">MONTH</span></h2>
-          <select id="monthSelect"></select>
+          <h2 class="card-title">52-Week Activity <span class="dot-tag mono" id="gh-sub">STREAK GRID</span></h2>
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
+            Less
+            <span class="pill l0" style="width:11px;height:11px;cursor:default;"></span>
+            <span class="pill l1" style="width:11px;height:11px;cursor:default;"></span>
+            <span class="pill l2" style="width:11px;height:11px;cursor:default;"></span>
+            <span class="pill l3" style="width:11px;height:11px;cursor:default;"></span>
+            <span class="pill l4" style="width:11px;height:11px;cursor:default;"></span>
+            More
+          </div>
         </div>
-        <div id="home-cal"></div>
+        <div id="gh-heatmap" class="heatmap-scroll"></div>
       </div>
 
       <div class="bento" id="daySection">
@@ -407,18 +412,18 @@
               <input type="search" id="tabSearch" placeholder="Filter tabs or apps..." style="min-width:190px;" />
             </div>
           </div>
-          <div id="day-tabs-table" style="max-height:280px;overflow:auto;"></div>
+          <div id="day-tabs-table" style="max-height:260px;overflow:auto;"></div>
         </div>
       </div>
     </div>
 
-    <!-- DAILY REPORT (Today | 7-Day Week + EOD Standup + Office 9-8 Waste & Action Plan) -->
+    <!-- DAILY REPORT (100% Inline, No Duplicate KPI Cards, No Open-HTML Redirect) -->
     <div id="tab-report" class="tab-pane">
       <div class="bento">
-        <div class="card-head" style="margin-bottom:4px;">
+        <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <h2 class="card-title">Time, Waste &amp; Focus Report <span class="dot-tag mono">OFFICE 09:00–20:00 · CORE 10–7</span></h2>
-            <div class="card-sub" id="repSubLine">Boot → Shutdown analysis across Office Window and Outside Hours</div>
+            <h2 class="card-title">Inline Daily Report <span class="dot-tag mono">OFFICE 09:00–20:00 · CORE 10–7</span></h2>
+            <div class="card-sub" id="repSubLine">Boot → Shutdown time breakdown, Git commits, waste &amp; action steps</div>
           </div>
           <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
             <div class="nav-rail">
@@ -428,14 +433,12 @@
             <button class="ctl" id="repPrevBtn">←</button>
             <select id="repDaySelect"></select>
             <button class="ctl" id="repNextBtn">→</button>
-            <a id="repHtmlBtn" class="ctl primary" href="/api/report.html" target="_blank">Open HTML Report ↗</a>
           </div>
         </div>
+        <div id="rep-inline-strip" class="rep-strip"></div>
       </div>
 
       <div id="rep-day-pane">
-        <div id="rep-kpis" class="kpi-grid"></div>
-
         <div class="grid-2">
           <div class="bento">
             <div class="card-head">
@@ -448,16 +451,16 @@
           <div class="bento">
             <div class="card-head">
               <h2 class="card-title">Projects &amp; Repos Worked <span class="dot-tag mono">AUTO-PARSED</span></h2>
-              <span class="card-sub">Extracted from IDEs &amp; browser titles</span>
+              <span class="card-sub">From IDEs, terminals &amp; Git repos</span>
             </div>
-            <div id="rep-projects"></div>
+            <div id="rep-projects" style="max-height:150px;overflow:auto;"></div>
           </div>
         </div>
 
         <div class="bento">
           <div class="card-head">
             <h2 class="card-title">How to Do Better Today <span class="dot-tag mono">ACTION PLAN</span></h2>
-            <span class="card-sub">Concrete adjustments tailored from today's telemetry</span>
+            <span class="card-sub">Concrete adjustments from today's telemetry</span>
           </div>
           <div id="rep-steps" class="step-list"></div>
         </div>
@@ -468,20 +471,19 @@
               <h2 class="card-title">Time Wasted &amp; Idle Gaps <span class="dot-tag mono">IMPROVABLE</span></h2>
               <span class="card-sub">Distractions &amp; &ge;5m office idle blocks</span>
             </div>
-            <div id="rep-waste-table" style="max-height:340px;overflow:auto;"></div>
+            <div id="rep-waste-table" style="max-height:320px;overflow:auto;"></div>
           </div>
           <div class="bento">
             <div class="card-head">
               <h2 class="card-title">Hourly Schedule Breakdown <span class="dot-tag mono">BOOT → END</span></h2>
               <span class="card-sub">Office 9–8 highlighted</span>
             </div>
-            <div id="rep-hour-table" style="max-height:340px;overflow:auto;"></div>
+            <div id="rep-hour-table" style="max-height:320px;overflow:auto;"></div>
           </div>
         </div>
       </div>
 
       <div id="rep-week-pane" style="display:none;">
-        <div id="wk-kpis" class="kpi-grid"></div>
         <div class="grid-2">
           <div class="bento">
             <div class="card-head">
@@ -493,7 +495,7 @@
           <div class="bento">
             <div class="card-head">
               <h2 class="card-title">Top Weekly Projects <span class="dot-tag mono">7 DAYS</span></h2>
-              <span class="card-sub">Cumulative focus across workspace repos</span>
+              <span class="card-sub" id="wkMetaSub">Weekly totals</span>
             </div>
             <div id="wk-projects"></div>
           </div>
@@ -501,7 +503,7 @@
       </div>
     </div>
 
-    <!-- NOTEBOOK (Google Keep Direct Enter-to-Save + Checklists + Swatches + Archive) -->
+    <!-- NOTEBOOK -->
     <div id="tab-notebook" class="tab-pane">
       <div class="keep-wrap">
         <div class="keep-composer">
@@ -533,8 +535,8 @@
       <div class="bento">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Preferences &amp; Tracking <span class="dot-tag mono">CONFIG</span></h2>
-            <div class="card-sub">100% local · Raw Input monitoring · Zero cloud</div>
+            <h2 class="card-title">Preferences &amp; Git Worklog <span class="dot-tag mono">CONFIG</span></h2>
+            <div class="card-sub">100% local · Native Desktop Dark UI · Raw Input tracking</div>
           </div>
           <span id="saveMsg" class="card-sub" style="color:var(--ok);"></span>
         </div>
@@ -552,8 +554,12 @@
             </select>
           </div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:16px;font-size:12.5px;">
-          <label><input type="checkbox" id="cfgWorkdays" /> Mon–Fri streak (freeze weekends)</label>
+        <div class="field" style="margin-top:12px;">
+          <label>Extra Git Repo Folders (one path per line, optional)</label>
+          <textarea id="cfgGitRoots" rows="2" placeholder="e.g. D:\projects&#10;C:\Users\You\work"></textarea>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:12.5px;">
+          <label><input type="checkbox" id="cfgWorkdays" /> Mon–Fri streak (exclude Sat/Sun from goal)</label>
           <label><input type="checkbox" id="cfgNudge" /> Gentle distraction nudge inside 10–7</label>
           <label><input type="checkbox" id="cfgFx" /> Ambient background motes</label>
           <label><input type="checkbox" id="cfgClicks" /> Count clicks (Raw Input)</label>
@@ -561,16 +567,16 @@
           <label><input type="checkbox" id="cfgAutoUpd" /> Auto-check updates</label>
           <label><input type="checkbox" id="cfgAutostart" /> Start with Windows</label>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
           <button class="ctl primary" id="saveCfgBtn">Save Settings</button>
-          <a class="ctl" href="/api/export.csv" download="worklog-export.csv">Export CSV</a>
+          <a class="ctl" href="/api/export.csv" download="upskill-export.csv">Export CSV</a>
         </div>
       </div>
 
       <div class="bento">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Software Updates <span class="dot-tag mono" id="verTag">v2.0.0</span></h2>
+            <h2 class="card-title">Software Updates <span class="dot-tag mono" id="verTag">v2.1.0</span></h2>
             <div class="card-sub" id="updStatus">Checks GitHub Releases automatically</div>
           </div>
           <div style="display:flex;gap:8px;">
@@ -581,7 +587,7 @@
       </div>
     </div>
 
-    <!-- NON-OVERLAPPING BOTTOM QUOTE STRIP -->
+    <!-- Bottom Studio Quote Strip -->
     <div id="quoteFooter" class="quote-footer" onclick="nextQuoteDock()" title="Click for next quote">
       <div class="quote-left">
         <img id="quoteAvatar" class="quote-avatar" src="/assets/char-luffy.jpg" alt="Anime Character" />
@@ -594,7 +600,7 @@
     </div>
   </div>
 
-  <!-- Google Keep Note Modal -->
+  <!-- Note Modal -->
   <div id="noteModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="card-head" style="margin-bottom:8px;">
@@ -625,7 +631,6 @@
 
   <script>
     const PALETTE = ["#a78bfa", "#38bdf8", "#34d399", "#fbbf24", "#fb7185", "#818cf8", "#2dd4bf", "#f97316"];
-    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const RIBBON_COLORS = { focus: "#8b5cf6", call: "#6366f1", waste: "#fb7185", other: "#38bdf8", idle: "#27273a" };
 
@@ -635,8 +640,8 @@
 
     const KPI_CHARS = [
       { img: "/assets/char-luffy.jpg", name: "Luffy · One Piece" },
-      { img: "/assets/char-hinata.jpg", name: "Hinata · Haikyu!!" },
       { img: "/assets/char-gojo.jpg", name: "Gojo · JJK" },
+      { img: "/assets/char-hinata.jpg", name: "Hinata · Haikyu!!" },
       { img: "/assets/char-naruto.jpg", name: "Naruto · Leaf" }
     ];
     const ANIME_QUOTES = [
@@ -713,14 +718,8 @@
       document.getElementById("quoteAvatar").src = q.img;
     };
 
-    window.startSprintUI = async function (mins) {
-      await postJson("/api/sprint/start", { minutes: mins });
-      await fetchLiveData();
-    };
-    window.stopSprintUI = async function () {
-      await postJson("/api/sprint/stop", {});
-      await fetchLiveData();
-    };
+    window.startSprintUI = async function (mins) { await postJson("/api/sprint/start", { minutes: mins }); await fetchLiveData(); };
+    window.stopSprintUI = async function () { await postJson("/api/sprint/stop", {}); await fetchLiveData(); };
 
     (function initBgAnimation() {
       const cvs = document.getElementById("bgCanvas");
@@ -786,8 +785,7 @@
         const cx = padL + idx * slot + slot / 2, bx = cx - barW / 2;
         const regH = (v.reg / maxY) * plotH, extH = (v.ext / maxY) * plotH;
         const yReg = padT + plotH - regH, yExt = yReg - extH;
-        const tip = esc(v.raw.tip || (v.label + ": " + fmtDur(v.raw.active)));
-        svg += '<g class="bar-hover" data-tip="' + tip + '">';
+        svg += '<g class="bar-hover" data-tip="' + esc(v.raw.tip || (v.label + ": " + fmtDur(v.raw.active))) + '">';
         if (regH > 0) svg += '<rect x="' + bx + '" y="' + yReg + '" width="' + barW + '" height="' + regH + '" rx="3" fill="url(#' + gid + ')" />';
         if (extH > 0) svg += '<rect x="' + bx + '" y="' + yExt + '" width="' + barW + '" height="' + extH + '" rx="3" fill="url(#' + gid + '_ext)" />';
         if (regH + extH === 0) svg += '<rect x="' + bx + '" y="' + (padT + plotH - 2) + '" width="' + barW + '" height="2" rx="1" fill="var(--l0)" />';
@@ -847,39 +845,63 @@
           if (cur <= endDate) {
             const s = dayMap.get(ymd);
             const lvl = s ? getLevel(s.activeSeconds) : 0;
-            const tip = s ? '<b>' + ymd + '</b><br>' + fmtDur(s.activeSeconds) + '<br>' + esc(s.topApp) : '<b>' + ymd + '</b><br>No activity';
+            const isWknd = (d === 0 || d === 6);
+            const tip = s ? '<b>' + ymd + (isWknd ? ' (Extra)' : '') + '</b><br>' + fmtDur(s.activeSeconds) : '<b>' + ymd + '</b><br>' + (isWknd ? 'Weekend (excluded)' : 'No activity');
             svg += '<rect x="' + (leftPad + w * step) + '" y="' + (topPad + d * step) + '" width="' + cell + '" height="' + cell + '" rx="3" fill="var(--l' + lvl + ')" stroke="rgba(255,255,255,0.04)" ' + (s ? 'data-day="' + ymd + '" style="cursor:pointer;"' : '') + ' data-tip="' + esc(tip) + '" />';
           }
           cur.setDate(cur.getDate() + 1);
         }
       }
       document.getElementById("gh-heatmap").innerHTML = svg + '</svg>';
-      document.getElementById("gh-sub").textContent = DATA.streaks.activeDaysCount + " DAYS · GOAL " + DATA.goalHours + "H";
+      document.getElementById("gh-sub").textContent = DATA.streaks.activeDaysCount + " DAYS · GOAL " + DATA.goalHours + "H (MON–FRI)";
     }
 
     function renderCalendar(monthStr) {
       const [y, m] = monthStr.split("-").map(Number);
       document.getElementById("calTag").textContent = MONTHS_SHORT[m - 1].toUpperCase() + " " + y;
       const daysInMonth = new Date(y, m, 0).getDate();
-      const firstOffset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
-      let html = '<div class="cal-grid">' + ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => '<div class="cal-hdr">' + d + '</div>').join("");
-      for (let i = 0; i < firstOffset; i++) html += '<div></div>';
+
+      // Strictly Mon-Fri Workweek Calendar + Sat/Sun rolled into +Weekend Extra chip (excluded from streak goal)
+      let firstWeekdayOffset = 0;
       for (let d = 1; d <= daysInMonth; d++) {
+        const dow = new Date(y, m - 1, d).getDay();
+        if (dow >= 1 && dow <= 5) { firstWeekdayOffset = dow - 1; break; }
+      }
+
+      let html = '<div class="cal-grid-5">' + ["Mon","Tue","Wed","Thu","Fri"].map(d => '<div class="cal-hdr">' + d + '</div>').join("");
+      for (let i = 0; i < firstWeekdayOffset; i++) html += '<div></div>';
+
+      let wkndSec = 0;
+      const wkndPills = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(y, m - 1, d);
+        const dow = dt.getDay();
         const ymd = monthStr + "-" + pad2(d);
         const s = dayMap.get(ymd);
+        if (dow === 0 || dow === 6) {
+          if (s && s.activeSeconds > 0) {
+            wkndSec += s.activeSeconds;
+            wkndPills.push('<span class="pill l2" data-day="' + ymd + '" title="' + ymd + ' Weekend Extra · ' + fmtDur(s.activeSeconds) + '">' + pad2(d) + '</span>');
+          }
+          continue;
+        }
         const lvl = s ? getLevel(s.activeSeconds) : 0;
         const badge = s && s.activeSeconds >= DATA.goalHours * 3600 ? "🔥" : "";
-        const ext = s && s.extraSeconds > 0 ? '<div class="cal-extra">+' + fmtDur(s.extraSeconds) + '</div>' : (s ? '<div class="cal-extra">' + (s.report ? s.report.focusScore + '% score' : '') + '</div>' : '<div class="cal-extra">—</div>');
+        const ext = s && s.extraSeconds > 0 ? '<div class="cal-extra">+' + fmtDur(s.extraSeconds) + '</div>' : (s && s.report ? '<div class="cal-extra">' + s.report.focusScore + '% score</div>' : '<div class="cal-extra">—</div>');
         html += '<div class="cal-tile l' + lvl + '" ' + (s ? 'data-day="' + ymd + '"' : '') + '><div class="cal-top"><span>' + d + '</span><span>' + badge + '</span></div><div class="cal-hrs">' + (s ? fmtDur(s.activeSeconds) : '—') + '</div>' + ext + '</div>';
       }
-      html += '</div><div class="strip">';
-      for (let d = 1; d <= daysInMonth; d++) {
-        const ymd = monthStr + "-" + pad2(d);
-        const s = dayMap.get(ymd);
-        const lvl = s ? getLevel(s.activeSeconds) : 0;
-        html += '<span class="pill l' + lvl + '" ' + (s ? 'data-day="' + ymd + '"' : '') + ' title="' + ymd + (s ? ' · ' + fmtDur(s.activeSeconds) : '') + '">' + pad2(d) + '</span>';
+      html += '</div>';
+
+      const wkBadge = document.getElementById("weekendExtraBadge");
+      if (wkBadge) {
+        if (wkndSec > 0) { wkBadge.style.display = "inline-flex"; wkBadge.textContent = "Weekend +Extra: " + fmtDur(wkndSec); }
+        else wkBadge.style.display = "none";
       }
-      document.getElementById("home-cal").innerHTML = html + '</div>';
+
+      if (wkndPills.length > 0) {
+        html += '<div class="strip"><span class="card-sub" style="margin-right:6px;">Weekend +Extra (excluded from streak):</span>' + wkndPills.join("") + '</div>';
+      }
+      document.getElementById("home-cal").innerHTML = html;
     }
 
     function renderHome() {
@@ -887,8 +909,8 @@
       const today = dayMap.get(DATA.todayStr);
       const todaySec = today ? today.activeSeconds : 0;
       const goalSec = DATA.goalHours * 3600;
-      const diffSec = todaySec - goalSec;
       const rep = today && today.report ? today.report : {};
+      const git = DATA.gitActivity || {};
 
       // Hero Left: Live Ribbon & Projects
       const rBlocks = rep.ribbonBlocks || [];
@@ -901,15 +923,14 @@
       const projs = rep.projects || [];
       document.getElementById("home-projects").innerHTML = projs.slice(0, 6).map(p =>
         '<span class="proj-pill"><b>' + esc(p.name) + '</b> · ' + fmtDur(p.seconds) + '</span>'
-      ).join("") || '<span class="card-sub">Projects will appear automatically from IDEs &amp; repos</span>';
+      ).join("") || '<span class="card-sub">Projects appear automatically from IDEs &amp; repos</span>';
 
       // Hero Right: Active Now + Focus Sprint
       const ln = DATA.liveNow || {};
       document.getElementById("liveCatTag").textContent = ln.category || "Live";
       document.getElementById("liveNowTitle").textContent = (ln.project ? ln.project + " · " : "") + (ln.app || (today ? today.topApp : "Ready"));
       const sp = DATA.sprint || {};
-      const clkEl = document.getElementById("sprintClock");
-      const spCtl = document.getElementById("sprintControls");
+      const clkEl = document.getElementById("sprintClock"), spCtl = document.getElementById("sprintControls");
       if (sp.active) {
         const mm = Math.floor((sp.remainingSec || 0) / 60), ss = (sp.remainingSec || 0) % 60;
         clkEl.textContent = pad2(mm) + ":" + pad2(ss) + " · " + (sp.label || "Focus");
@@ -919,11 +940,13 @@
         spCtl.innerHTML = '<button class="ctl" onclick="startSprintUI(25)">25m Sprint</button><button class="ctl primary" onclick="startSprintUI(50)">50m Sprint</button><button class="ctl" onclick="startSprintUI(90)">90m Deep</button>';
       }
 
+      const commitsToday = git.totalCommitsToday || 0, pushedToday = git.totalPushedToday || 0;
+      const topRepo = git.repos && git.repos.length ? git.repos[0].name : "Local workspace";
       const cards = [
         { tag: "Focus Today", val: fmtDur(todaySec), cls: "accent", subL: "Goal " + DATA.goalHours + "h", subR: Math.round((todaySec / Math.max(1, goalSec)) * 100) + "%", progress: (todaySec / Math.max(1, goalSec)) * 100 },
-        { tag: "Target Balance", val: diffSec >= 0 ? "+" + fmtDur(diffSec) : "-" + fmtDur(-diffSec), cls: diffSec >= 0 ? "gold" : "", subL: diffSec >= 0 ? "Overtime" : "Left to target", subR: "Core 10–7" },
-        { tag: DATA.workdaysOnlyStreak ? "Workweek Streak" : "Daily Streak", val: DATA.streaks.activity.current + (DATA.streaks.activity.current === 1 ? " day" : " days") + (DATA.streaks.activity.current > 0 ? " 🔥" : ""), cls: "", subL: "Best " + DATA.streaks.activity.longest + "d", subR: DATA.workdaysOnlyStreak ? "Weekends frozen" : DATA.streaks.activeDaysCount + " days" },
-        { tag: "Deep Work & Input", val: (rep.deepWorkBlocks || 0) + " blocks", cls: "", subL: today ? fmtNum(today.totalClicks) + " clicks · " + fmtNum(today.totalKeystrokes) + " keys" : "0 input", subR: today ? "Idle " + fmtDur(today.idleSeconds) : "-" }
+        { tag: "Workweek Streak", val: DATA.streaks.activity.current + (DATA.streaks.activity.current === 1 ? " day" : " days") + (DATA.streaks.activity.current > 0 ? " 🔥" : ""), cls: "", subL: "Best " + DATA.streaks.activity.longest + "d", subR: "Mon–Fri goal" },
+        { tag: "Git Commits & Push", val: commitsToday + " / " + pushedToday + " pushed", cls: commitsToday > 0 ? "gold" : "", subL: topRepo, subR: (git.totalDirtyFiles || 0) + " modified" },
+        { tag: "Upskill Focus", val: (rep.upskillPct || 0) + "%", cls: "", subL: fmtDur(rep.upskillSec || 0) + " deep skill", subR: today ? fmtNum(today.totalClicks) + "c · " + fmtNum(today.totalKeystrokes) + "k" : "0 input" }
       ];
       document.getElementById("home-kpis").innerHTML = cards.map((c, idx) => {
         const ch = KPI_CHARS[idx % KPI_CHARS.length];
@@ -936,6 +959,27 @@
         '</div>';
       }).join("");
 
+      // Worklog Feed
+      const feed = rep.worklogFeed || [];
+      document.getElementById("home-worklog").innerHTML = feed.map(f =>
+        '<div class="feed-row"><span class="feed-time mono">' + esc(f.time) + '</span>' +
+        '<span class="feed-kind ' + (f.kind === 'commit' ? 'fk-commit' : (f.kind === 'milestone' ? 'fk-milestone' : 'fk-focus')) + '">' + esc(f.kind) + '</span>' +
+        '<div><div><b>' + esc(f.title) + '</b></div>' + (f.detail ? '<div class="card-sub">' + esc(f.detail) + '</div>' : '') + '</div></div>'
+      ).join("") || '<div class="card-sub">Focus sessions and Git commits appear here chronologically.</div>';
+
+      // Git Repos & Commits
+      const repos = git.repos || [];
+      if (git.scannedAt) document.getElementById("gitScanTag").textContent = "SYNCED " + git.scannedAt;
+      document.getElementById("home-git").innerHTML = repos.map(rp =>
+        '<div class="feed-row" style="justify-content:space-between;">' +
+          '<div><div><b>' + esc(rp.name) + '</b> <span class="badge-cat">' + esc(rp.branch) + '</span></div>' +
+          '<div class="card-sub">' + esc(rp.path) + '</div></div>' +
+          '<div class="mono" style="text-align:right;font-size:11.5px;"><div><b>' + rp.commitsToday + '</b> commits · <span style="color:var(--ok);">' + rp.pushedToday + ' pushed</span></div>' +
+          '<div class="card-sub">' + rp.dirtyFiles + ' uncommitted</div></div>' +
+        '</div>'
+      ).join("") || '<div class="card-sub">No local Git repositories detected yet — add workspace roots in Settings.</div>';
+
+      renderCalendar(selectedMonth);
       renderHeatmap();
       const barItems = [];
       const ref = parseYMD(DATA.todayStr);
@@ -948,7 +992,6 @@
       renderStackedBarSvg("home-bar", barItems, DATA.goalHours, false);
       renderCategoryDonut("home-donut", dayMap.get(selectedDay) || today);
       document.getElementById("home-cat-sub").textContent = selectedDay;
-      renderCalendar(selectedMonth);
       renderDaySection();
     }
 
@@ -1012,22 +1055,20 @@
       document.getElementById("repNextBtn").disabled = idx < 0 || idx >= allDates.length - 1;
       const repSel = document.getElementById("repDaySelect");
       if (repSel) repSel.value = selectedDay;
-      const htmlBtn = document.getElementById("repHtmlBtn");
-      if (htmlBtn && selectedDay) htmlBtn.href = "/api/report.html?date=" + encodeURIComponent(selectedDay);
 
       if (repMode === "week") {
         const w = DATA.weeklyInsights || {};
         const delta = (w.avgFocusScore || 0) - (w.prevFocusScore || 0);
-        const wCards = [
-          { tag: "Weekly Focus Score", val: (w.avgFocusScore || 0) + "%", cls: "accent", subL: w.rangeLabel || "7 Days", subR: (delta >= 0 ? "+" : "") + delta + "% vs prev", ch: KPI_CHARS[0] },
-          { tag: "Office Focus (7d)", val: fmtDur(w.officeProductiveSec || 0), cls: "", subL: "Total active", subR: fmtDur(w.totalActiveSec || 0), ch: KPI_CHARS[1] },
-          { tag: "Weekly Waste (9–8)", val: fmtDur(w.officeWasteSec || 0), cls: "gold", subL: "Active days", subR: (w.activeDays || 0) + " days", ch: KPI_CHARS[2] },
-          { tag: "Peak Focus Hour", val: w.peakHourLabel || "--:--", cls: "", subL: "Strongest block", subR: "7-day pattern", ch: KPI_CHARS[3] }
-        ];
-        document.getElementById("wk-kpis").innerHTML = wCards.map(c =>
-          '<div class="bento kpi-card"><div class="kpi-head"><div class="kpi-char"><img src="' + c.ch.img + '" /></div><div><div class="kpi-tag">' + esc(c.tag) + '</div><div class="kpi-char-name">' + esc(c.ch.name) + '</div></div></div><div class="kpi-val ' + c.cls + '">' + esc(c.val) + '</div><div class="kpi-sub"><span>' + esc(c.subL) + '</span><span>' + esc(c.subR) + '</span></div></div>'
-        ).join("");
+        document.getElementById("rep-inline-strip").innerHTML = [
+          { lbl: "Weekly Score", numv: (w.avgFocusScore || 0) + "%", hint: (delta >= 0 ? "+" : "") + delta + "% vs prev 7d", col: "var(--accent)" },
+          { lbl: "Office Focus (7d)", numv: fmtDur(w.officeProductiveSec || 0), hint: "Total " + fmtDur(w.totalActiveSec || 0), col: "var(--text)" },
+          { lbl: "Weekly Waste (9–8)", numv: fmtDur(w.officeWasteSec || 0), hint: (w.activeDays || 0) + " active days", col: "var(--gold)" },
+          { lbl: "Peak Focus Hour", numv: w.peakHourLabel || "--:--", hint: w.rangeLabel || "Last 7d", col: "var(--ok)" },
+          { lbl: "Top Weekly Project", numv: (w.topProjects && w.topProjects[0]) ? w.topProjects[0].name : "-", hint: (w.topProjects && w.topProjects[0]) ? fmtDur(w.topProjects[0].seconds) : "", col: "var(--text)" }
+        ].map(x => '<div class="rep-stat"><div class="lbl">' + x.lbl + '</div><div class="numv" style="color:' + x.col + '">' + esc(x.numv) + '</div><div class="hint">' + esc(x.hint) + '</div></div>').join("");
+
         document.getElementById("wkPeakSub").textContent = "Peak: " + (w.peakHourLabel || "--:--");
+        document.getElementById("wkMetaSub").textContent = w.rangeLabel || "7 Days";
         const wHours = (w.hourlyPattern || []).map(h => ({ label: h.label, active: h.activeSeconds, tip: "<b>" + h.label + ":00</b><br>" + fmtDur(h.activeSeconds) }));
         renderStackedBarSvg("wk-hour-chart", wHours, 1, false);
         const wProjs = w.topProjects || [];
@@ -1037,29 +1078,27 @@
         return;
       }
 
-      if (!s || !s.report) { document.getElementById("rep-kpis").innerHTML = ""; return; }
+      if (!s || !s.report) { document.getElementById("rep-inline-strip").innerHTML = ""; return; }
       const r = s.report;
+      const git = DATA.gitActivity || {};
       document.getElementById("repSubLine").textContent =
         "Date: " + selectedDay + " · Boot " + (r.bootLabel || "--:--") + " → End " + (r.endLabel || "--:--") +
         " · Deep Blocks: " + (r.deepWorkBlocks || 0) + " · Switches: " + (r.officeSwitches || 0);
 
-      const repCards = [
-        { tag: "Office Focus Score", val: (r.focusScore || 0) + "%", cls: "accent", subL: "Core 10–7 Active", subR: fmtDur(r.coreOfficeActiveSec || 0), ch: KPI_CHARS[0], progress: r.focusScore || 0 },
-        { tag: "Office Productive", val: fmtDur(r.officeProductiveSec || 0), cls: "", subL: "Total 9–8 Active", subR: fmtDur(r.officeActiveSec || 0), ch: KPI_CHARS[1] },
-        { tag: "Office Time Wasted", val: fmtDur(r.officeTotalWastedSec || 0), cls: (r.officeTotalWastedSec || 0) > 600 ? "gold" : "", subL: "Distractions " + fmtDur(r.officeWasteSec || 0), subR: "Idle " + fmtDur(r.officeIdleSec || 0), ch: KPI_CHARS[2] },
-        { tag: "Outside Office (<9 & 8+)", val: fmtDur(r.outsideActiveSec || 0), cls: "", subL: "Pre-9am " + fmtDur(r.preOfficeActiveSec || 0), subR: "Post-8pm " + fmtDur(r.postOfficeActiveSec || 0), ch: KPI_CHARS[3] }
-      ];
-      document.getElementById("rep-kpis").innerHTML = repCards.map(c =>
-        '<div class="bento kpi-card"><div class="kpi-head"><div class="kpi-char"><img src="' + c.ch.img + '" /></div><div><div class="kpi-tag">' + esc(c.tag) + '</div><div class="kpi-char-name">' + esc(c.ch.name) + '</div></div></div><div class="kpi-val ' + c.cls + '">' + esc(c.val) + '</div><div class="kpi-sub"><span>' + esc(c.subL) + '</span><span>' + esc(c.subR) + '</span></div>' +
-        (typeof c.progress === "number" ? '<div class="prog-track"><div class="prog-fill" style="width:' + Math.min(100, Math.max(0, c.progress)).toFixed(1) + '%"></div></div>' : '') + '</div>'
-      ).join("");
+      document.getElementById("rep-inline-strip").innerHTML = [
+        { lbl: "Office Focus Score", numv: (r.focusScore || 0) + "%", hint: "Core 10–7: " + fmtDur(r.coreOfficeActiveSec || 0), col: "var(--accent)" },
+        { lbl: "Office Productive (9–8)", numv: fmtDur(r.officeProductiveSec || 0), hint: "Upskill: " + (r.upskillPct || 0) + "%", col: "var(--ok)" },
+        { lbl: "Time Wasted (9–8)", numv: fmtDur(r.officeTotalWastedSec || 0), hint: "Distract " + fmtDur(r.officeWasteSec || 0) + " · Idle " + fmtDur(r.officeIdleSec || 0), col: (r.officeTotalWastedSec || 0) > 600 ? "var(--danger)" : "var(--gold)" },
+        { lbl: "Outside (<9 & 8+)", numv: fmtDur(r.outsideActiveSec || 0), hint: "Pre-9 " + fmtDur(r.preOfficeActiveSec || 0) + " · Post-8 " + fmtDur(r.postOfficeActiveSec || 0), col: "var(--gold)" },
+        { lbl: "Git Worklog", numv: (git.totalCommitsToday || 0) + " commits", hint: (git.totalPushedToday || 0) + " pushed today", col: "var(--text)" }
+      ].map(x => '<div class="rep-stat"><div class="lbl">' + x.lbl + '</div><div class="numv" style="color:' + x.col + '">' + esc(x.numv) + '</div><div class="hint">' + esc(x.hint) + '</div></div>').join("");
 
       const eodBox = document.getElementById("eodText");
       if (document.activeElement !== eodBox) eodBox.value = r.eodSummary || "";
 
       const projs = r.projects || [];
       document.getElementById("rep-projects").innerHTML = projs.map(p =>
-        '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><span><b>' + esc(p.name) + '</b> <span class="card-sub">· ' + esc(p.app || "") + '</span></span><span class="mono">' + fmtDur(p.seconds) + '</span></div>'
+        '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;"><span><b>' + esc(p.name) + '</b> <span class="card-sub">· ' + esc(p.app || "") + '</span></span><span class="mono">' + fmtDur(p.seconds) + '</span></div>'
       ).join("") || '<div class="card-sub">Work in VS Code, Cursor, DBeaver, or GitHub to auto-track projects.</div>';
 
       const steps = r.improvements || [];
@@ -1160,13 +1199,14 @@
       const upd = DATA.updateInfo || {};
       const stEl = document.getElementById("updStatus"), instBtn = document.getElementById("instUpdBtn");
       if (upd.updateAvailable) { stEl.textContent = "New version v" + upd.latestVersion + " ready!"; stEl.style.color = "var(--gold)"; instBtn.style.display = "inline-block"; }
-      else if (upd.checkedAt) { stEl.textContent = "Up to date (v" + (DATA.appVersion || "2.0.0") + ") · Checked " + upd.checkedAt; stEl.style.color = "var(--muted)"; instBtn.style.display = "none"; }
+      else if (upd.checkedAt) { stEl.textContent = "Up to date (v" + (DATA.appVersion || "2.1.0") + ") · Checked " + upd.checkedAt; stEl.style.color = "var(--muted)"; instBtn.style.display = "none"; }
       if (settingsLoaded) return;
       settingsLoaded = true;
       document.getElementById("cfgGoal").value = DATA.config.dailyGoalHours;
       document.getElementById("cfgIdle").value = DATA.config.idleThresholdSeconds;
       document.getElementById("cfgNudgeMin").value = DATA.config.distractionNudgeMinutes || 10;
       document.getElementById("cfgTheme").value = DATA.config.heatmapTheme || "anime-gear5";
+      document.getElementById("cfgGitRoots").value = (DATA.config.gitRepoRoots || []).join("\n");
       document.getElementById("cfgWorkdays").checked = DATA.config.workdaysOnlyStreak !== false;
       document.getElementById("cfgNudge").checked = DATA.config.enableDistractionNudge !== false;
       document.getElementById("cfgFx").checked = !!DATA.config.enableAmbientFx;
@@ -1217,11 +1257,8 @@
         if (!selectedMonth) selectedMonth = allMonths[0];
         applyTheme(DATA.heatmapTheme);
 
-        const badge = document.getElementById("liveBadge");
-        badge.className = "badge " + (DATA.paused ? "badge-warn" : "badge-ok");
         if (DATA.appVersion) document.getElementById("verPill").textContent = "v" + DATA.appVersion;
-        document.getElementById("liveTxt").textContent = (DATA.paused ? "Paused · " : "Live · ") + DATA.generatedAt.slice(11);
-        document.getElementById("pauseBtn").textContent = DATA.paused ? "Resume" : "Pause";
+        document.getElementById("liveTxt").textContent = "Live · " + DATA.generatedAt.slice(11);
         const topUpd = document.getElementById("topUpdateBtn");
         if (DATA.updateInfo && DATA.updateInfo.updateAvailable) { topUpd.style.display = "inline-block"; topUpd.textContent = "⬆ Update v" + DATA.updateInfo.latestVersion; }
         else topUpd.style.display = "none";
@@ -1232,9 +1269,8 @@
     }
 
     document.querySelectorAll(".tab-btn[data-tab]").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-    document.getElementById("modeToggle").addEventListener("click", () => document.body.classList.toggle("light"));
     document.getElementById("refreshBtn").addEventListener("click", fetchLiveData);
-    document.getElementById("pauseBtn").addEventListener("click", async () => { await postJson("/api/pause"); fetchLiveData(); });
+    document.getElementById("scanGitBtn").addEventListener("click", async () => { await postJson("/api/git/refresh"); await fetchLiveData(); });
     document.getElementById("daySelect").addEventListener("change", e => { selectedDay = e.target.value; renderActiveTab(); });
     document.getElementById("prevDayBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i > 0) { selectedDay = allDates[i - 1]; renderActiveTab(); } });
     document.getElementById("nextDayBtn").addEventListener("click", () => { const i = allDates.indexOf(selectedDay); if (i >= 0 && i < allDates.length - 1) { selectedDay = allDates[i + 1]; renderActiveTab(); } });
@@ -1297,6 +1333,7 @@
         idleThresholdSeconds: Number(document.getElementById("cfgIdle").value) || 180,
         distractionNudgeMinutes: Number(document.getElementById("cfgNudgeMin").value) || 10,
         heatmapTheme: document.getElementById("cfgTheme").value,
+        gitRepoRootsText: document.getElementById("cfgGitRoots").value,
         workdaysOnlyStreak: document.getElementById("cfgWorkdays").checked,
         enableDistractionNudge: document.getElementById("cfgNudge").checked,
         enableAmbientFx: document.getElementById("cfgFx").checked,
