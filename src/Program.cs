@@ -74,14 +74,17 @@ namespace WorklogDesktop
             {
                 if (!createdNew)
                 {
-                    try
+                    if (!minimized)
                     {
-                        using (EventWaitHandle evt = EventWaitHandle.OpenExisting(OpenSignalName))
+                        try
                         {
-                            evt.Set();
+                            using (EventWaitHandle evt = EventWaitHandle.OpenExisting(OpenSignalName))
+                            {
+                                evt.Set();
+                            }
                         }
+                        catch { }
                     }
-                    catch { }
                     return;
                 }
 
