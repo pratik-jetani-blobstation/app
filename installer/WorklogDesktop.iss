@@ -1,5 +1,5 @@
 #define MyAppName "Upskill"
-#define MyAppVersion "3.1.0"
+#define MyAppVersion "3.1.1"
 #define MyAppPublisher "pratik-blob"
 #define MyAppURL "https://github.com/pratik-jetani-blobstation/app"
 #define MyAppExeName "WorklogDesktop.exe"
@@ -39,6 +39,12 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--minimized"; Tasks: startup
 
+[InstallDelete]
+Type: files; Name: "{userstartup}\WorklogDesktop.lnk"
+Type: files; Name: "{userstartup}\Worklog Desktop.lnk"
+Type: files; Name: "{autodesktop}\Worklog Desktop.lnk"
+
 [Run]
+Filename: "schtasks.exe"; Parameters: "/Delete /TN ""WorklogDesktop"" /F"; Flags: runhidden; StatusMsg: "Cleaning legacy background tasks..."
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--minimized"; Flags: nowait skipifnotsilent

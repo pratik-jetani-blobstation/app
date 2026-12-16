@@ -547,7 +547,11 @@ namespace WorklogDesktop
             {
                 string startupDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
                 if (string.IsNullOrEmpty(startupDir)) return;
-                string lnkPath = Path.Combine(startupDir, "WorklogDesktop.lnk");
+                string legacy1 = Path.Combine(startupDir, "WorklogDesktop.lnk");
+                string legacy2 = Path.Combine(startupDir, "Worklog Desktop.lnk");
+                if (File.Exists(legacy1)) File.Delete(legacy1);
+                if (File.Exists(legacy2)) File.Delete(legacy2);
+                string lnkPath = Path.Combine(startupDir, "Upskill.lnk");
                 if (!enable) { if (File.Exists(lnkPath)) File.Delete(lnkPath); return; }
 
                 string exePath = Process.GetCurrentProcess().MainModule.FileName;
