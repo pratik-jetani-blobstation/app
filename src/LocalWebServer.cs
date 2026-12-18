@@ -25,7 +25,7 @@ namespace WorklogDesktop
         {
             _engine = engine;
             _port = preferredPort;
-            _json = new JavaScriptSerializer();
+            _json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
         }
 
         public void Start()
@@ -297,7 +297,285 @@ namespace WorklogDesktop
                 string hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=\"worklog-export.csv\"\r\nCache-Control: no-store\r\nContent-Length: " + bytes.Length + "\r\nConnection: close\r\n\r\n";
                 byte[] hdrBytes = Encoding.ASCII.GetBytes(hdr);
                 stream.Write(hdrBytes, 0, hdrBytes.Length);
-                stream.Write(bytes, 0, bytes.Length);
+                SendResponse(stream, "200 OK", "text/csv; charset=utf-8", "");
+                return;
+            }
+            // --- UPSKILL v4.0 ROUTES ---
+            if (method == "POST" && path == "/api/intentions/save")
+            {
+                var d = ParseBody(body);
+                bool? done = d.ContainsKey("done") ? (bool?)GetBool(d, "done", false) : null;
+                var item = _engine.TasksHabits.SaveIntention(
+                    GetStr(d, "id", ""),
+                    GetStr(d, "date", DateTime.Now.ToString("yyyy-MM-dd")),
+                    d.ContainsKey("text") ? GetStr(d, "text", "") : null,
+                    d.ContainsKey("project") ? GetStr(d, "project", "") : null,
+                    GetStr(d, "linkedTaskId", ""),
+                    done);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(item));
+                return;
+            }
+            if (method == "POST" && path == "/api/intentions/delete")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.DeleteIntention(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "GET" && path == "/api/calendar")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.Calendar.GetSnapshot()));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/sync")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.Calendar.SyncAllNow()));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/source/save")
+            {
+                var d = ParseBody(body);
+                var snap = _engine.Calendar.AddOrUpdateSource(
+                    GetStr(d, "id", ""), GetStr(d, "name", "Calendar"),
+                    GetStr(d, "type", "ics-url"), GetStr(d, "location", ""),
+                    GetStr(d, "color", "#38bdf8"), GetBool(d, "enabled", true));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(snap));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/source/delete")
+            {
+                var d = ParseBody(body);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.Calendar.DeleteSource(GetStr(d, "id", ""))));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/event/add")
+            {
+                var d = ParseBody(body);
+                var snap = _engine.Calendar.AddManualEvent(
+                    GetStr(d, "title", "Team Sync"), GetStr(d, "date", DateTime.Now.ToString("yyyy-MM-dd")),
+                    GetStr(d, "startHHMM", "10:15"), GetInt(d, "durationMinutes", 30),
+                    GetStr(d, "rrule", ""), GetStr(d, "joinUrl", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(snap));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/event/mute")
+            {
+                var d = ParseBody(body);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8",
+                    _json.Serialize(_engine.Calendar.ToggleMuteEvent(GetStr(d, "uid", ""), GetBool(d, "muted", true))));
+                return;
+            }
+            if (method == "POST" && path == "/api/calendar/event/delete")
+            {
+                var d = ParseBody(body);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8",
+                    _json.Serialize(_engine.Calendar.DeleteEvent(GetStr(d, "uid", ""))));
+                return;
+            }
+            if (method == "POST" && path == "/api/tasks/save")
+            {
+                var d = ParseBody(body);
+                var item = _engine.TasksHabits.SaveTask(
+                    GetStr(d, "id", ""),
+                    d.ContainsKey("title") ? GetStr(d, "title", "") : null,
+                    d.ContainsKey("description") ? GetStr(d, "description", "") : null,
+                    GetStr(d, "status", ""),
+                    GetStr(d, "priority", ""),
+                    d.ContainsKey("project") ? GetStr(d, "project", "") : null,
+                    d.ContainsKey("tag") ? GetStr(d, "tag", "") : null,
+                    d.ContainsKey("estimatedMinutes") ? GetInt(d, "estimatedMinutes", 0) : -1,
+                    d.ContainsKey("dueDate") ? GetStr(d, "dueDate", "") : null,
+                    d.ContainsKey("linkedBranch") ? GetStr(d, "linkedBranch", "") : null);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(item));
+                return;
+            }
+            if (method == "POST" && path == "/api/tasks/focus")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.SetActiveFocusTask(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/tasks/delete")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.DeleteTask(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/habits/tick")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.SetHabitCount(
+                    GetStr(d, "id", ""),
+                    GetStr(d, "date", DateTime.Now.ToString("yyyy-MM-dd")),
+                    GetInt(d, "value", 1),
+                    GetBool(d, "isDelta", true));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8",
+                    _json.Serialize(_engine.TasksHabits.BuildHabitsPayload(DateTime.Now.ToString("yyyy-MM-dd"))));
+                return;
+            }
+            if (method == "POST" && path == "/api/habits/add")
+            {
+                var d = ParseBody(body);
+                var h = _engine.TasksHabits.AddHabitDefinition(
+                    GetStr(d, "name", "New Habit"), GetStr(d, "cadence", "daily"),
+                    GetStr(d, "type", "boolean"), GetInt(d, "targetCount", 1));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(h));
+                return;
+            }
+            if (method == "POST" && path == "/api/habits/delete")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.DeleteHabitDefinition(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/learning/save")
+            {
+                var d = ParseBody(body);
+                bool? done = d.ContainsKey("done") ? (bool?)GetBool(d, "done", false) : null;
+                var it = _engine.TasksHabits.SaveLearningItem(
+                    GetStr(d, "id", ""),
+                    d.ContainsKey("title") ? GetStr(d, "title", "") : null,
+                    GetStr(d, "url", ""),
+                    GetStr(d, "tag", "#upskill"),
+                    GetInt(d, "estMinutes", 15),
+                    done);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(it));
+                return;
+            }
+            if (method == "POST" && path == "/api/learning/delete")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.DeleteLearningItem(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/renewals/save")
+            {
+                var d = ParseBody(body);
+                bool? paid = d.ContainsKey("paid") ? (bool?)GetBool(d, "paid", false) : null;
+                var it = _engine.TasksHabits.SaveRenewal(
+                    GetStr(d, "id", ""),
+                    d.ContainsKey("title") ? GetStr(d, "title", "") : null,
+                    GetStr(d, "dueDate", ""),
+                    GetStr(d, "cadence", "monthly"),
+                    GetInt(d, "leadDays", 5),
+                    GetStr(d, "notes", ""),
+                    paid);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(it));
+                return;
+            }
+            if (method == "POST" && path == "/api/renewals/delete")
+            {
+                var d = ParseBody(body);
+                _engine.TasksHabits.DeleteRenewal(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "GET" && path == "/api/clipboard")
+            {
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.Clipboard.GetPayload()));
+                return;
+            }
+            if (method == "POST" && path == "/api/clipboard/pin")
+            {
+                var d = ParseBody(body);
+                _engine.Clipboard.TogglePin(GetStr(d, "id", ""), GetBool(d, "pinned", true));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/clipboard/delete")
+            {
+                var d = ParseBody(body);
+                _engine.Clipboard.DeleteEntry(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/clipboard/clear")
+            {
+                _engine.Clipboard.ClearUnpinned();
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/snippets/save")
+            {
+                var d = ParseBody(body);
+                var sn = _engine.Clipboard.SaveSnippet(
+                    GetStr(d, "id", ""), GetStr(d, "title", ""), GetStr(d, "folder", "General"), GetStr(d, "body", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(sn));
+                return;
+            }
+            if (method == "POST" && path == "/api/snippets/delete")
+            {
+                var d = ParseBody(body);
+                _engine.Clipboard.DeleteSnippet(GetStr(d, "id", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/snippets/expand")
+            {
+                var d = ParseBody(body);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8",
+                    _json.Serialize(_engine.ExpandSnippetText(GetStr(d, "body", ""))));
+                return;
+            }
+            if (method == "POST" && path == "/api/wellness/water")
+            {
+                _engine.Wellness.LogWaterGlass(_engine.TasksHabits);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "POST" && path == "/api/wellness/eyebreak")
+            {
+                _engine.Wellness.AcknowledgeEyeBreak(_engine.TasksHabits);
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}");
+                return;
+            }
+            if (method == "GET" && path == "/api/brag")
+            {
+                int rDays = 7;
+                if (!string.IsNullOrEmpty(query) && query.Contains("days="))
+                {
+                    foreach (string part in query.Split('&'))
+                        if (part.StartsWith("days=", StringComparison.OrdinalIgnoreCase)) int.TryParse(part.Substring(5), out rDays);
+                }
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(_engine.BuildBragDocument(rDays)));
+                return;
+            }
+            if (method == "POST" && path == "/api/ollama/refine")
+            {
+                var d = ParseBody(body);
+                AppConfig cfg = _engine.GetConfigCopy();
+                if (!cfg.ollamaEnabled)
+                {
+                    SendResponse(stream, "200 OK", "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"Local Ollama toggle is off in Settings.\"}");
+                    return;
+                }
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8",
+                    _json.Serialize(LocalOllamaClient.ProbeAndRefine(cfg.ollamaModel, GetStr(d, "text", ""), GetStr(d, "mode", "standup"))));
+                return;
+            }
+            if (method == "POST" && path == "/api/backup/export-zip")
+            {
+                var res = BackupService.ExportZipBackup(_engine.Storage, "");
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(res));
+                return;
+            }
+            if (method == "POST" && path == "/api/backup/export-md")
+            {
+                var brag = _engine.BuildBragDocument(30);
+                string md = brag.ContainsKey("markdown") ? Convert.ToString(brag["markdown"]) : "";
+                var res = BackupService.ExportMarkdownVault(_engine.Storage, md, _engine.Storage.LoadNotes(), _engine.TasksHabits.GetTasksSnapshot());
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(res));
+                return;
+            }
+            if (method == "POST" && path == "/api/backup/restore")
+            {
+                var d = ParseBody(body);
+                var res = BackupService.RestoreFromZip(_engine.Storage, GetStr(d, "path", ""));
+                SendResponse(stream, "200 OK", "application/json; charset=utf-8", _json.Serialize(res));
                 return;
             }
             SendResponse(stream, "404 Not Found", "text/plain; charset=utf-8", "Not found");

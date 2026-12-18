@@ -33,6 +33,28 @@ namespace WorklogDesktop
                     string repoLabel = FormatRepoName(root, remoteUrl);
                     string localAuthor = RunGit(root, "config user.name");
 
+                    // Respect muted repos list
+                    if (cfg != null && cfg.mutedRepos != null && cfg.mutedRepos.Exists(delegate(string m)
+                    {
+                        return string.Equals(m, repoLabel, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(m, root, StringComparison.OrdinalIgnoreCase);
+                    })) continue;
+
+                    // Exclude unrelated legacy personal GitHub clones (e.g. old handle pratikjetani0/*) unless explicitly configured in gitRepoRoots
+                    bool explicitlyPinned = cfg != null && cfg.gitRepoRoots != null && cfg.gitRepoRoots.Exists(delegate(string r)
+                    {
+                        return string.Equals((r ?? "").Trim().TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+                    });
+                    if (!explicitlyPinned && !string.IsNullOrEmpty(ghUser) && repoLabel.Contains("/"))
+                    {
+                        string repoOwner = repoLabel.Split('/')[0];
+                        if (!string.Equals(repoOwner, ghUser, StringComparison.OrdinalIgnoreCase) &&
+                            repoOwner.StartsWith("pratik", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                    }
+
                     // Identify unpushed commit hashes so each commit reflects true push status
                     var unpushedHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     string aheadHashes = RunGit(root, "log @{u}..HEAD --pretty=format:%h");
@@ -115,15 +137,20 @@ namespace WorklogDesktop
                     string stRaw = RunGit(root, "status --porcelain");
                     if (!string.IsNullOrWhiteSpace(stRaw))
                         dirty = stRaw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
-                    totalDirty += dirty;
 
-                    // Include only repos where the user actively worked/committed/edited recently (past 30d or active now)
-                    bool activeLast30d = repoCommits14d > 0 || dirty > 0 || unpushedCount > 0;
+                    // Only count dirty files & track repo if user committed here recently (last 14d) or repo matches ghUser
+                    bool activeLast30d = repoCommits14d > 0 || unpushedCount > 0;
+                    if (!activeLast30d && dirty > 0)
+                    {
+                        string recentAny = RunGit(root, "log -n 1 --since=\"14 days ago\" --pretty=format:%aI");
+                        if (!string.IsNullOrWhiteSpace(recentAny)) activeLast30d = true;
+                    }
                     if (!activeLast30d)
                     {
                         string recentAny = RunGit(root, "log -n 1 --since=\"30 days ago\" --pretty=format:%aI");
                         if (!string.IsNullOrWhiteSpace(recentAny)) activeLast30d = true;
                     }
+                    if (activeLast30d) totalDirty += dirty;
 
                     if (activeLast30d)
                     {
@@ -165,9 +192,11 @@ namespace WorklogDesktop
             {
                 int cmp = ((int)b["commitsToday"]).CompareTo((int)a["commitsToday"]);
                 if (cmp != 0) return cmp;
-                cmp = ((int)b["dirtyFiles"]).CompareTo((int)a["dirtyFiles"]);
+                cmp = ((int)b["commits14d"]).CompareTo((int)a["commits14d"]);
                 if (cmp != 0) return cmp;
-                return string.Compare((string)b["lastCommitAt"], (string)a["lastCommitAt"], StringComparison.Ordinal);
+                cmp = string.Compare((string)b["lastCommitAt"], (string)a["lastCommitAt"], StringComparison.Ordinal);
+                if (cmp != 0) return cmp;
+                return ((int)b["dirtyFiles"]).CompareTo((int)a["dirtyFiles"]);
             });
             commitsTodayOut.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
@@ -193,10 +222,9 @@ namespace WorklogDesktop
         private static bool IsMyAuthor(string author, string localAuthor, string ghUser)
         {
             if (string.IsNullOrEmpty(author)) return true;
+            if (!string.IsNullOrEmpty(ghUser) && string.Equals(author, ghUser, StringComparison.OrdinalIgnoreCase)) return true;
             if (!string.IsNullOrEmpty(localAuthor) && string.Equals(author, localAuthor, StringComparison.OrdinalIgnoreCase)) return true;
             if (!string.IsNullOrEmpty(ghUser) && author.IndexOf(ghUser, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            if (!string.IsNullOrEmpty(ghUser) && ghUser.IndexOf("pratik", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                author.IndexOf("pratik", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             return string.IsNullOrEmpty(localAuthor);
         }
 

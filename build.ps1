@@ -36,6 +36,8 @@ $csFiles = Get-ChildItem $srcDir -Filter "*.cs" | ForEach-Object { $_.FullName }
     /reference:System.Security.dll `
     /reference:System.Windows.Forms.dll `
     /reference:System.Web.Extensions.dll `
+    /reference:System.IO.Compression.dll `
+    /reference:System.IO.Compression.FileSystem.dll `
     /reference:"$libDir\Microsoft.Web.WebView2.Core.dll" `
     /reference:"$libDir\Microsoft.Web.WebView2.WinForms.dll" `
     $csFiles

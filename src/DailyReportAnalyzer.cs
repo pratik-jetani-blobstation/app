@@ -1155,5 +1155,191 @@ namespace WorklogDesktop
             sb.Append("</tbody></table></div></div></body></html>");
             return sb.ToString();
         }
+
+        public static Dictionary<string, object> BuildBragDocument(
+            List<DailySummary> allDays,
+            AppConfig cfg,
+            List<TaskItem> tasks,
+            List<NoteItem> notes,
+            Dictionary<string, object> ghActivity,
+            List<SkillNode> skills,
+            int rangeDays)
+        {
+            int daysWindow = Math.Max(7, Math.Min(365, rangeDays <= 0 ? 7 : rangeDays));
+            DateTime endDt = DateTime.Today;
+            DateTime startDt = endDt.AddDays(-(daysWindow - 1));
+            string startStr = startDt.ToString("yyyy-MM-dd");
+            string endStr = endDt.ToString("yyyy-MM-dd");
+
+            int activeDays = 0, totalActSec = 0, totalProdSec = 0, totalWasteSec = 0, scoreSum = 0;
+            var projTotals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (DailySummary d in allDays)
+            {
+                if (string.Compare(d.date ?? "", startStr, StringComparison.Ordinal) < 0 ||
+                    string.Compare(d.date ?? "", endStr, StringComparison.Ordinal) > 0) continue;
+
+                var rep = Analyze(d, cfg, null);
+                if (d.activeSeconds >= 60)
+                {
+                    activeDays++;
+                    scoreSum += rep.ContainsKey("focusScore") ? (int)rep["focusScore"] : 0;
+                }
+                totalActSec += d.activeSeconds;
+                totalProdSec += rep.ContainsKey("officeProductiveSec") ? (int)rep["officeProductiveSec"] : 0;
+                totalWasteSec += rep.ContainsKey("officeTotalWastedSec") ? (int)rep["officeTotalWastedSec"] : 0;
+
+                if (rep.ContainsKey("projects"))
+                {
+                    var projs = rep["projects"] as List<Dictionary<string, object>>;
+                    if (projs != null)
+                    {
+                        foreach (var p in projs)
+                        {
+                            string nm = Convert.ToString(p["name"]);
+                            projTotals[nm] = (projTotals.ContainsKey(nm) ? projTotals[nm] : 0) + Convert.ToInt32(p["seconds"]);
+                        }
+                    }
+                }
+            }
+
+            var shippedTasks = new List<TaskItem>();
+            if (tasks != null)
+            {
+                foreach (TaskItem t in tasks)
+                {
+                    if (t.status == "done")
+                    {
+                        string compDate = !string.IsNullOrEmpty(t.completedAt) && t.completedAt.Length >= 10 ? t.completedAt.Substring(0, 10) : endStr;
+                        if (string.Compare(compDate, startStr, StringComparison.Ordinal) >= 0)
+                            shippedTasks.Add(t);
+                    }
+                }
+            }
+
+            var commitsInWindow = new List<Dictionary<string, object>>();
+            var mergedPrsInWindow = new List<Dictionary<string, object>>();
+            if (ghActivity != null)
+            {
+                var commits = ghActivity.ContainsKey("myCommits") ? ghActivity["myCommits"] as List<Dictionary<string, object>> : null;
+                if (commits != null)
+                {
+                    foreach (var c in commits)
+                    {
+                        string cd = c.ContainsKey("date") ? Convert.ToString(c["date"]) : "";
+                        if (string.Compare(cd, startStr, StringComparison.Ordinal) >= 0) commitsInWindow.Add(c);
+                    }
+                }
+                var prs = ghActivity.ContainsKey("pullRequests") ? ghActivity["pullRequests"] as List<Dictionary<string, object>> : null;
+                if (prs != null)
+                {
+                    foreach (var pr in prs)
+                    {
+                        string state = pr.ContainsKey("state") ? Convert.ToString(pr["state"]) : "";
+                        string ts = pr.ContainsKey("timestampLocal") ? Convert.ToString(pr["timestampLocal"]) : "";
+                        string prDate = ts.Length >= 10 ? ts.Substring(0, 10) : "";
+                        if (state == "merged" && string.Compare(prDate, startStr, StringComparison.Ordinal) >= 0)
+                            mergedPrsInWindow.Add(pr);
+                    }
+                }
+            }
+
+            var learningNotes = new List<string>();
+            if (notes != null)
+            {
+                foreach (NoteItem n in notes)
+                {
+                    if (n.archived) continue;
+                    string txt = (n.content ?? "") + " " + (n.tag ?? "");
+                    if (txt.IndexOf("#til", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        txt.IndexOf("#decision", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        txt.IndexOf("#postmortem", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        string firstLine = (n.content ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)[0];
+                        learningNotes.Add(firstLine.Length > 120 ? firstLine.Substring(0, 117) + "..." : firstLine);
+                    }
+                }
+            }
+
+            var projRows = new List<Dictionary<string, object>>();
+            foreach (var kv in projTotals)
+                projRows.Add(new Dictionary<string, object> { { "name", kv.Key }, { "seconds", kv.Value }, { "duration", FmtDur(kv.Value) } });
+            projRows.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+
+            StringBuilder md = new StringBuilder();
+            md.AppendLine("# Career Brag & Impact Summary (" + startStr + " to " + endStr + ")");
+            md.AppendLine();
+            md.AppendLine("## Execution Metrics (" + daysWindow + "-Day Window)");
+            md.AppendLine("- **Active Workdays:** " + activeDays + " days · **Total Tracked:** " + FmtDur(totalActSec));
+            md.AppendLine("- **Office Deep Focus:** " + FmtDur(totalProdSec) + " · **Avg Focus Score:** " + (activeDays > 0 ? (int)Math.Round(scoreSum / (double)activeDays) : 0) + "%");
+            md.AppendLine("- **Shipped Code:** " + commitsInWindow.Count + " GitHub commits · " + mergedPrsInWindow.Count + " merged PRs · " + shippedTasks.Count + " completed tasks");
+
+            if (projRows.Count > 0)
+            {
+                md.AppendLine();
+                md.AppendLine("## Project & Initiative Investment");
+                for (int i = 0; i < Math.Min(6, projRows.Count); i++)
+                    md.AppendLine("- **" + projRows[i]["name"] + "**: " + projRows[i]["duration"]);
+            }
+
+            if (mergedPrsInWindow.Count > 0)
+            {
+                md.AppendLine();
+                md.AppendLine("## Pull Requests Merged");
+                for (int i = 0; i < Math.Min(12, mergedPrsInWindow.Count); i++)
+                {
+                    var pr = mergedPrsInWindow[i];
+                    md.AppendLine("- [" + pr["repo"] + "] #" + pr["number"] + " " + pr["title"] + " (" + pr["timestampLocal"] + ")");
+                }
+            }
+
+            if (shippedTasks.Count > 0)
+            {
+                md.AppendLine();
+                md.AppendLine("## Key Tasks Completed");
+                for (int i = 0; i < Math.Min(15, shippedTasks.Count); i++)
+                {
+                    TaskItem t = shippedTasks[i];
+                    string extra = t.trackedSeconds >= 60 ? " · " + FmtDur(t.trackedSeconds) : "";
+                    md.AppendLine("- [" + t.priority + (string.IsNullOrEmpty(t.project) ? "" : " · " + t.project) + "] " + t.title + extra);
+                }
+            }
+
+            if (learningNotes.Count > 0)
+            {
+                md.AppendLine();
+                md.AppendLine("## Engineering Learnings & Decisions (#til / #decision)");
+                for (int i = 0; i < Math.Min(8, learningNotes.Count); i++)
+                    md.AppendLine("- " + learningNotes[i]);
+            }
+
+            if (skills != null && skills.Count > 0)
+            {
+                md.AppendLine();
+                md.AppendLine("## Skill Progression Snapshot");
+                foreach (SkillNode sk in skills)
+                    md.AppendLine("- **" + sk.name + "** — Lv." + sk.level + " (" + sk.summary + ")");
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "rangeDays", daysWindow },
+                { "startStr", startStr },
+                { "endStr", endStr },
+                { "activeDays", activeDays },
+                { "totalActiveSec", totalActSec },
+                { "officeProductiveSec", totalProdSec },
+                { "officeWasteSec", totalWasteSec },
+                { "avgFocusScore", activeDays > 0 ? (int)Math.Round(scoreSum / (double)activeDays) : 0 },
+                { "commitsCount", commitsInWindow.Count },
+                { "mergedPrsCount", mergedPrsInWindow.Count },
+                { "completedTasksCount", shippedTasks.Count },
+                { "projects", projRows },
+                { "mergedPrs", mergedPrsInWindow },
+                { "completedTasks", shippedTasks },
+                { "learningNotes", learningNotes },
+                { "markdown", md.ToString().TrimEnd() }
+            };
+        }
     }
 }
