@@ -62,7 +62,24 @@ namespace WorklogDesktop
                     if (string.IsNullOrEmpty(parsed.uiThemeMode)) parsed.uiThemeMode = "obsidian-pro";
                     if (parsed.dailyDistractionLimitMinutes <= 0) parsed.dailyDistractionLimitMinutes = 35;
                     if (parsed.preferredPort <= 0) parsed.preferredPort = 48210;
+                    if (parsed.clipboardRetentionDays <= 0) parsed.clipboardRetentionDays = 14;
+                    if (parsed.clipboardMaxItems <= 0) parsed.clipboardMaxItems = 500;
+                    if (parsed.eyeBreakMinutes <= 0) parsed.eyeBreakMinutes = 20;
+                    if (parsed.hydrationMinutes <= 0) parsed.hydrationMinutes = 45;
+                    if (parsed.dailyWaterTarget <= 0) parsed.dailyWaterTarget = 8;
+                    if (string.IsNullOrEmpty(parsed.ollamaModel)) parsed.ollamaModel = "llama3.2";
+                    if (parsed.mutedRepos == null) parsed.mutedRepos = new List<string>();
+                    // Note: booleans loaded from legacy config default false in C# serializer; preserve intentional v4 defaults only when migrating
+                    if (!raw.Contains("enableClipboardVault")) parsed.enableClipboardVault = defaults.enableClipboardVault;
+                    if (!raw.Contains("enableEyeCareCue")) parsed.enableEyeCareCue = defaults.enableEyeCareCue;
+                    if (!raw.Contains("showSkillXp")) parsed.showSkillXp = defaults.showSkillXp;
                     if (parsed.projectRules == null) parsed.projectRules = defaults.projectRules;
+                    else
+                    {
+                        foreach (ProjectRule pr in parsed.projectRules)
+                            if (string.Equals(pr.matchPattern, "interntraining|testing", StringComparison.OrdinalIgnoreCase))
+                                pr.matchPattern = "interntraining";
+                    }
                     if (parsed.ignoredApps == null) parsed.ignoredApps = defaults.ignoredApps;
                     else
                     {
@@ -119,7 +136,169 @@ namespace WorklogDesktop
 
         public void SaveNotesList(List<NoteItem> notes)
         {
-            try { File.WriteAllText(_notesPath, _json.Serialize(notes ?? new List<NoteItem>()), Utf8NoBom); }
+            AtomicWriteText(_notesPath, _json.Serialize(notes ?? new List<NoteItem>()));
+        }
+
+        public List<TaskItem> LoadTasks()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "tasks.json"), delegate { return new List<TaskItem>(); });
+        }
+
+        public void SaveTasks(List<TaskItem> tasks)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "tasks.json"), _json.Serialize(tasks ?? new List<TaskItem>()));
+        }
+
+        public HabitStoreData LoadHabits()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "habits.json"), delegate { return new HabitStoreData(); });
+        }
+
+        public void SaveHabits(HabitStoreData data)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "habits.json"), _json.Serialize(data ?? new HabitStoreData()));
+        }
+
+        public List<DailyIntentionItem> LoadIntentions()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "intentions.json"), delegate { return new List<DailyIntentionItem>(); });
+        }
+
+        public void SaveIntentions(List<DailyIntentionItem> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "intentions.json"), _json.Serialize(list ?? new List<DailyIntentionItem>()));
+        }
+
+        public List<CalendarSourceConfig> LoadCalendarSources()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "calendar-sources.json"), delegate { return new List<CalendarSourceConfig>(); });
+        }
+
+        public void SaveCalendarSources(List<CalendarSourceConfig> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "calendar-sources.json"), _json.Serialize(list ?? new List<CalendarSourceConfig>()));
+        }
+
+        public List<CalendarEventItem> LoadCalendarEvents()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "calendar-events.json"), delegate { return new List<CalendarEventItem>(); });
+        }
+
+        public void SaveCalendarEvents(List<CalendarEventItem> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "calendar-events.json"), _json.Serialize(list ?? new List<CalendarEventItem>()));
+        }
+
+        public List<LearningQueueItem> LoadLearningQueue()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "learning-queue.json"), delegate { return new List<LearningQueueItem>(); });
+        }
+
+        public void SaveLearningQueue(List<LearningQueueItem> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "learning-queue.json"), _json.Serialize(list ?? new List<LearningQueueItem>()));
+        }
+
+        public List<RenewalReminderItem> LoadRenewals()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "renewals.json"), delegate { return new List<RenewalReminderItem>(); });
+        }
+
+        public void SaveRenewals(List<RenewalReminderItem> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "renewals.json"), _json.Serialize(list ?? new List<RenewalReminderItem>()));
+        }
+
+        public List<SnippetTemplate> LoadSnippets()
+        {
+            return LoadJsonSafe(Path.Combine(_dataDir, "snippets.json"), delegate { return new List<SnippetTemplate>(); });
+        }
+
+        public void SaveSnippets(List<SnippetTemplate> list)
+        {
+            AtomicWriteText(Path.Combine(_dataDir, "snippets.json"), _json.Serialize(list ?? new List<SnippetTemplate>()));
+        }
+
+        public List<ClipboardEntry> LoadClipboardEncrypted()
+        {
+            string path = Path.Combine(_dataDir, "clipboard.dpapi");
+            try
+            {
+                if (!File.Exists(path)) return new List<ClipboardEntry>();
+                byte[] enc = File.ReadAllBytes(path);
+                byte[] plain = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
+                string raw = Encoding.UTF8.GetString(plain).TrimStart('\uFEFF');
+                return _json.Deserialize<List<ClipboardEntry>>(raw) ?? new List<ClipboardEntry>();
+            }
+            catch { return new List<ClipboardEntry>(); }
+        }
+
+        public void SaveClipboardEncrypted(List<ClipboardEntry> entries)
+        {
+            string path = Path.Combine(_dataDir, "clipboard.dpapi");
+            try
+            {
+                string json = _json.Serialize(entries ?? new List<ClipboardEntry>());
+                byte[] plain = Utf8NoBom.GetBytes(json);
+                byte[] enc = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
+                AtomicWriteBytes(path, enc);
+            }
+            catch { }
+        }
+
+        private T LoadJsonSafe<T>(string path, Func<T> fallbackFactory) where T : class
+        {
+            string[] candidates = new[] { path, path + ".bak" };
+            foreach (string cand in candidates)
+            {
+                if (!File.Exists(cand)) continue;
+                try
+                {
+                    string raw = File.ReadAllText(cand, Encoding.UTF8).TrimStart('\uFEFF');
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    T parsed = _json.Deserialize<T>(raw);
+                    if (parsed != null) return parsed;
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("Corrupt JSON fallback (" + Path.GetFileName(cand) + "): " + ex.Message);
+                    if (string.Equals(cand, path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { File.Copy(path, path + ".corrupt." + DateTime.Now.ToString("yyyyMMddHHmmss"), true); } catch { }
+                    }
+                }
+            }
+            return fallbackFactory();
+        }
+
+        public void AtomicWriteText(string path, string content)
+        {
+            AtomicWriteBytes(path, Utf8NoBom.GetBytes(content ?? ""));
+        }
+
+        public void AtomicWriteBytes(string path, byte[] bytes)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string tmp = path + ".tmp";
+                string bak = path + ".bak";
+                File.WriteAllBytes(tmp, bytes ?? new byte[0]);
+                if (File.Exists(path))
+                {
+                    try { File.Replace(tmp, path, bak, true); }
+                    catch
+                    {
+                        File.Delete(path);
+                        File.Move(tmp, path);
+                    }
+                }
+                else
+                {
+                    File.Move(tmp, path);
+                }
+            }
             catch { }
         }
 

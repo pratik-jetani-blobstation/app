@@ -16,6 +16,8 @@ namespace WorklogDesktop
         private readonly Thread _signalThread;
         private DesktopWindow _desktopWin;
         private volatile bool _exiting;
+        private bool _clipboardHooked;
+        private bool _hotkeyHooked;
 
         public MainForm(TrackerEngine engine, LocalWebServer server, bool startMinimized)
         {
@@ -34,11 +36,14 @@ namespace WorklogDesktop
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open Upskill", null, delegate { OpenDashboardWindow(""); });
+            trayMenu.Items.Add("Tasks & Growth", null, delegate { OpenDashboardWindow("tasks"); });
             trayMenu.Items.Add("GitHub Studio", null, delegate { OpenDashboardWindow("github"); });
+            trayMenu.Items.Add("Vault & Dev Toolbox", null, delegate { OpenDashboardWindow("vault"); });
             trayMenu.Items.Add("Timeline & Daily Audit", null, delegate { OpenDashboardWindow("report"); });
-            trayMenu.Items.Add("Projects & Reports", null, delegate { OpenDashboardWindow("projects"); });
+            trayMenu.Items.Add("Insights & Brag Doc", null, delegate { OpenDashboardWindow("insights"); });
             trayMenu.Items.Add("Notebook", null, delegate { OpenDashboardWindow("notebook"); });
             trayMenu.Items.Add(new ToolStripSeparator());
+            trayMenu.Items.Add("Log +250ml Water", null, delegate { _engine.Wellness.LogWaterGlass(_engine.TasksHabits); });
             trayMenu.Items.Add("Check for Updates", null, delegate { OnCheckUpdates(); });
             trayMenu.Items.Add("Export CSV", null, delegate { OnExportCsv(); });
             trayMenu.Items.Add(new ToolStripSeparator());
@@ -79,12 +84,60 @@ namespace WorklogDesktop
                 Shown += delegate
                 {
                     Hide();
+                    InitBackgroundListeners();
                     OpenDashboardWindow("");
                 };
             }
             else
             {
-                Shown += delegate { Hide(); };
+                Shown += delegate { Hide(); InitBackgroundListeners(); };
+            }
+        }
+
+        private void InitBackgroundListeners()
+        {
+            try
+            {
+                if (!_clipboardHooked && Handle != IntPtr.Zero)
+                    _clipboardHooked = NativeWin32.AddClipboardFormatListener(Handle);
+                AppConfig cfg = _engine.GetConfigCopy();
+                if (cfg != null && cfg.enableGlobalQuickCapture && !_hotkeyHooked && Handle != IntPtr.Zero)
+                    _hotkeyHooked = NativeWin32.RegisterHotKey(Handle, 9001, 0x0003, 0x55); // Ctrl+Alt+U
+            }
+            catch { }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == NativeWin32.WM_CLIPBOARDUPDATE)
+            {
+                HandleClipboardUpdate();
+            }
+            else if (m.Msg == NativeWin32.WM_HOTKEY && m.WParam.ToInt32() == 9001)
+            {
+                OpenDashboardWindow("tasks");
+            }
+            base.WndProc(ref m);
+        }
+
+        private void HandleClipboardUpdate()
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    if (Clipboard.ContainsText())
+                    {
+                        string text = Clipboard.GetText();
+                        if (!string.IsNullOrEmpty(text))
+                            _engine.CaptureClipboardText(text);
+                    }
+                    return;
+                }
+                catch
+                {
+                    if (attempt == 0) Thread.Sleep(40);
+                }
             }
         }
 
@@ -196,6 +249,8 @@ namespace WorklogDesktop
             _exiting = true;
             try
             {
+                if (_clipboardHooked && Handle != IntPtr.Zero) NativeWin32.RemoveClipboardFormatListener(Handle);
+                if (_hotkeyHooked && Handle != IntPtr.Zero) NativeWin32.UnregisterHotKey(Handle, 9001);
                 _openSignal.Set();
                 _openSignal.Dispose();
                 _engine.FinalizeShutdown("Desktop App Closed");

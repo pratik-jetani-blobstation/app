@@ -16,6 +16,11 @@ namespace WorklogDesktop
     {
         public static Dictionary<string, object> FetchAll(string username, string token)
         {
+            return FetchAll(username, token, null);
+        }
+
+        public static Dictionary<string, object> FetchAll(string username, string token, List<string> mutedRepos)
+        {
             string targetUser = string.IsNullOrWhiteSpace(username) ? "pratik-jetani-blobstation" : username.Trim();
             bool hasToken = !string.IsNullOrWhiteSpace(token);
             var js = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
@@ -45,6 +50,17 @@ namespace WorklogDesktop
             catch (Exception ex)
             {
                 result["error"] = ex.Message;
+            }
+
+            if (mutedRepos != null && mutedRepos.Count > 0)
+            {
+                var mutedSet = new HashSet<string>(mutedRepos, StringComparer.OrdinalIgnoreCase);
+                var ar = result["repos"] as List<Dictionary<string, object>>;
+                if (ar != null) ar.RemoveAll(delegate(Dictionary<string, object> r) { return mutedSet.Contains(Str(r, "fullName", "")); });
+                var mc = result["myCommits"] as List<Dictionary<string, object>>;
+                if (mc != null) mc.RemoveAll(delegate(Dictionary<string, object> c) { return mutedSet.Contains(Str(c, "repo", "")); });
+                var prs = result["pullRequests"] as List<Dictionary<string, object>>;
+                if (prs != null) prs.RemoveAll(delegate(Dictionary<string, object> p) { return mutedSet.Contains(Str(p, "repo", "")); });
             }
 
             if (!result.ContainsKey("repos")) result["repos"] = new List<Dictionary<string, object>>();
@@ -499,6 +515,16 @@ namespace WorklogDesktop
                     string createdAt = Str(it, "created_at", "");
                     string updatedAt = Str(it, "updated_at", "");
                     string primaryTs = merged ? mergedAt : updatedAt;
+                    bool isMine = string.Equals(author, login, StringComparison.OrdinalIgnoreCase);
+                    bool needsYourReview = !isMine && string.Equals(state, "open", StringComparison.OrdinalIgnoreCase);
+                    DateTime updDt = ParseUtc(updatedAt);
+                    double ageHours = updDt != DateTime.MinValue ? Math.Max(0, (DateTime.UtcNow - updDt).TotalHours) : 0;
+                    string attentionTag = merged ? "Merged"
+                        : (BoolVal(it, "draft") ? "Draft"
+                        : (needsYourReview ? "Needs Your Review"
+                        : (state == "open" && ageHours >= 24 ? "Waiting Review (>24h)"
+                        : (state == "open" ? "Open PR" : "Closed"))));
+
                     prList.Add(new Dictionary<string, object>
                     {
                         { "number", IntVal(it, "number") },
@@ -507,7 +533,10 @@ namespace WorklogDesktop
                         { "state", state },
                         { "draft", BoolVal(it, "draft") },
                         { "author", author },
-                        { "isMine", string.Equals(author, login, StringComparison.OrdinalIgnoreCase) },
+                        { "isMine", isMine },
+                        { "needsYourReview", needsYourReview },
+                        { "ageHours", (int)Math.Round(ageHours) },
+                        { "attentionTag", attentionTag },
                         { "createdLocal", string.IsNullOrEmpty(createdAt) ? "" : ToLocalDt(createdAt).ToString("yyyy-MM-dd HH:mm") },
                         { "timestampLocal", string.IsNullOrEmpty(primaryTs) ? "" : ToLocalDt(primaryTs).ToString("yyyy-MM-dd HH:mm") },
                         { "timeLabel", merged ? "Merged" : (state == "open" ? "Updated" : "Closed") },
@@ -554,7 +583,8 @@ namespace WorklogDesktop
                 { "todayContributions", todayContributions },
                 { "githubStreak", ghStreak },
                 { "openPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "open"; }).Count },
-                { "mergedPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "merged"; }).Count }
+                { "mergedPrsCount", prs.FindAll(delegate(Dictionary<string, object> p) { return Str(p, "state", "") == "merged"; }).Count },
+                { "reviewQueueCount", prs.FindAll(delegate(Dictionary<string, object> p) { object v; return p.TryGetValue("needsYourReview", out v) && v is bool && (bool)v; }).Count }
             };
         }
 
