@@ -19,14 +19,12 @@ namespace WorklogDesktop
         private readonly object _lock = new object();
         private readonly HashSet<string> _seenProcessKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly CalendarEngine _calendar;
-        private readonly TaskHabitEngine _tasksHabits;
         private readonly ClipboardVaultService _clipboard;
-        private readonly WellnessEngine _wellness;
+        private readonly DevRadarService _devRadar;
 
         public CalendarEngine Calendar { get { return _calendar; } }
-        public TaskHabitEngine TasksHabits { get { return _tasksHabits; } }
         public ClipboardVaultService Clipboard { get { return _clipboard; } }
-        public WellnessEngine Wellness { get { return _wellness; } }
+        public DevRadarService DevRadar { get { return _devRadar; } }
         public StorageService Storage { get { return _storage; } }
 
         private AppConfig _config;
@@ -82,9 +80,8 @@ namespace WorklogDesktop
             _notes = _storage.LoadNotes();
             _githubSnapshot = _storage.LoadGitHubCache() ?? new Dictionary<string, object>();
             _calendar = new CalendarEngine(_storage);
-            _tasksHabits = new TaskHabitEngine(_storage);
             _clipboard = new ClipboardVaultService(_storage);
-            _wellness = new WellnessEngine();
+            _devRadar = new DevRadarService();
 
             LoadOrCreateToday();
             string nowIso = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss");
@@ -145,7 +142,6 @@ namespace WorklogDesktop
             int stepSec = Math.Max(1, _config.pollIntervalMs / 1000);
             uint idleSec = NativeWin32.GetIdleSeconds();
             bool nowIdle = _isLocked || _isSuspended || (idleSec >= (uint)Math.Max(30, _config.idleThresholdSeconds));
-            bool naturalShortRest = idleSec >= 20;
 
             lock (_lock)
             {
@@ -161,7 +157,6 @@ namespace WorklogDesktop
                 {
                     _distractionStreakSec = 0;
                     _nudgeSentForStreak = false;
-                    _wellness.RecordIdleTick(stepSec, _config, _tasksHabits);
                     if (!_isIdle)
                     {
                         _isIdle = true;
@@ -171,10 +166,6 @@ namespace WorklogDesktop
                     bucket.idleSeconds += stepSec;
                     UpdateTimeline("idle", "Idle / Away", "Idle", "", nowIso, stepSec, 0, 0);
                     return;
-                }
-                if (naturalShortRest)
-                {
-                    _wellness.RecordIdleTick(stepSec, _config, _tasksHabits);
                 }
 
                 bool resumed = false;
@@ -200,14 +191,6 @@ namespace WorklogDesktop
                 if (!string.IsNullOrEmpty(proj)) _lastWorkProject = proj;
 
                 bool isDistract = DailyReportAnalyzer.IsDistraction(appName, title, effCategory);
-                if (!naturalShortRest)
-                {
-                    _wellness.RecordActiveTick(stepSec, isDistract, _config, _tasksHabits);
-                }
-                if (!isDistract)
-                {
-                    _tasksHabits.AddTrackedSecondsToActiveTask(stepSec);
-                }
                 if (isDistract)
                 {
                     _distractionStreakSec += stepSec;
@@ -539,24 +522,13 @@ namespace WorklogDesktop
                     if (cr >= 1 && cr <= 90) _config.clipboardRetentionDays = cr;
                 }
                 if (incoming.ContainsKey("enableGlobalQuickCapture")) _config.enableGlobalQuickCapture = Convert.ToBoolean(incoming["enableGlobalQuickCapture"]);
-                if (incoming.ContainsKey("enableEyeCareCue")) _config.enableEyeCareCue = Convert.ToBoolean(incoming["enableEyeCareCue"]);
-                if (incoming.ContainsKey("eyeBreakMinutes"))
+                if (incoming.ContainsKey("glassMode"))
                 {
-                    int em = Convert.ToInt32(incoming["eyeBreakMinutes"]);
-                    if (em >= 10 && em <= 90) _config.eyeBreakMinutes = em;
+                    string gm = Convert.ToString(incoming["glassMode"]);
+                    if (gm == "full" || gm == "subtle" || gm == "solid") _config.glassMode = gm;
                 }
-                if (incoming.ContainsKey("hydrationMinutes"))
-                {
-                    int hm = Convert.ToInt32(incoming["hydrationMinutes"]);
-                    if (hm >= 15 && hm <= 180) _config.hydrationMinutes = hm;
-                }
-                if (incoming.ContainsKey("dailyWaterTarget"))
-                {
-                    int wt = Convert.ToInt32(incoming["dailyWaterTarget"]);
-                    if (wt >= 2 && wt <= 20) _config.dailyWaterTarget = wt;
-                }
-                if (incoming.ContainsKey("enableFocusShield")) _config.enableFocusShield = Convert.ToBoolean(incoming["enableFocusShield"]);
-                if (incoming.ContainsKey("showSkillXp")) _config.showSkillXp = Convert.ToBoolean(incoming["showSkillXp"]);
+                if (incoming.ContainsKey("enableAmbientOrbs")) _config.enableAmbientOrbs = Convert.ToBoolean(incoming["enableAmbientOrbs"]);
+                if (incoming.ContainsKey("enablePortMonitor")) _config.enablePortMonitor = Convert.ToBoolean(incoming["enablePortMonitor"]);
                 if (incoming.ContainsKey("ollamaEnabled")) _config.ollamaEnabled = Convert.ToBoolean(incoming["ollamaEnabled"]);
                 if (incoming.ContainsKey("ollamaModel"))
                 {
@@ -790,9 +762,10 @@ namespace WorklogDesktop
                 { "category", DailyReportAnalyzer.ResolveEffectiveCategory(cfg, liveApp, liveTitle) }
             };
 
-            List<TaskItem> tasksSnap = _tasksHabits.GetTasksSnapshot();
-            List<SkillNode> skillsList = _tasksHabits.ComputeSkillTree(days, cfg, ghSnap, notes);
             DailySummary todaySummary = days.Count > 0 ? days[days.Count - 1] : null;
+            var recovery = DailyReportAnalyzer.BuildRecoverySnapshot(days, todaySummary, cfg, _distractionStreakSec);
+            var analytics = DailyReportAnalyzer.BuildActivityAnalytics(days, cfg, todayStr);
+            var devRadarSnap = cfg.enablePortMonitor ? _devRadar.GetSnapshot(false) : new Dictionary<string, object>();
             var payload = new Dictionary<string, object>
             {
                 { "appVersion", AppInfo.Version },
@@ -814,16 +787,10 @@ namespace WorklogDesktop
                 { "githubConnected", !string.IsNullOrEmpty(ghTokenHint) },
                 { "githubTokenHint", ghTokenHint },
                 { "weeklyInsights", DailyReportAnalyzer.BuildWeeklyInsights(days, cfg, todayStr) },
+                { "analytics", analytics },
+                { "recovery", recovery },
+                { "devRadar", devRadarSnap },
                 { "calendar", _calendar.GetSnapshot() },
-                { "intentions", _tasksHabits.GetIntentionsForDate(todayStr) },
-                { "carryOverIntentions", _tasksHabits.GetCarryOverCandidates(todayStr) },
-                { "tasks", tasksSnap },
-                { "activeTaskId", _tasksHabits.GetActiveTaskId() },
-                { "habits", _tasksHabits.BuildHabitsPayload(todayStr) },
-                { "skills", skillsList },
-                { "learningQueue", _tasksHabits.GetLearningQueueSnapshot() },
-                { "renewals", _tasksHabits.GetRenewalsWithUrgency() },
-                { "wellness", _wellness.BuildSnapshot(todaySummary, days, cfg, _tasksHabits, _distractionStreakSec) },
                 { "days", serializedDays }
             };
             return _json.Serialize(payload);
@@ -855,7 +822,6 @@ namespace WorklogDesktop
             if ((utcNow - _lastSaveUtc).TotalSeconds >= Math.Max(5, _config.saveIntervalSeconds))
             {
                 SaveNow();
-                _tasksHabits.SaveNow();
                 _clipboard.PruneAndSaveIfDirty(_config.clipboardRetentionDays);
                 _lastSaveUtc = utcNow;
             }
@@ -1073,9 +1039,7 @@ namespace WorklogDesktop
                 notes = new List<NoteItem>(_notes);
                 ghSnap = _githubSnapshot ?? new Dictionary<string, object>();
             }
-            List<TaskItem> tasks = _tasksHabits.GetTasksSnapshot();
-            List<SkillNode> skills = _tasksHabits.ComputeSkillTree(days, cfg, ghSnap, notes);
-            return DailyReportAnalyzer.BuildBragDocument(days, cfg, tasks, notes, ghSnap, skills, rangeDays);
+            return DailyReportAnalyzer.BuildBragDocument(days, cfg, notes, ghSnap, rangeDays);
         }
 
         public Dictionary<string, object> ExpandSnippetText(string body)
@@ -1121,7 +1085,6 @@ namespace WorklogDesktop
                 AddMilestone(label, nowIso);
                 _storage.SaveDaily(_today);
             }
-            _tasksHabits.SaveNow();
             _clipboard.FlushNow();
         }
 

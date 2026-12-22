@@ -70,7 +70,7 @@ namespace WorklogDesktop
             return res;
         }
 
-        public static Dictionary<string, object> ExportMarkdownVault(StorageService storage, string bragMarkdown, List<NoteItem> notes, List<TaskItem> tasks)
+        public static Dictionary<string, object> ExportMarkdownVault(StorageService storage, string bragMarkdown, List<NoteItem> notes)
         {
             var res = new Dictionary<string, object> { { "ok", false }, { "dir", "" }, { "error", "" } };
             try
@@ -94,20 +94,6 @@ namespace WorklogDesktop
                     }
                 }
                 File.WriteAllText(Path.Combine(outDir, "Notebook.md"), nb.ToString(), StorageService.Utf8NoBom);
-
-                StringBuilder tb = new StringBuilder();
-                tb.AppendLine("# Tasks Export (" + DateTime.Now.ToString("yyyy-MM-dd") + ")");
-                tb.AppendLine();
-                if (tasks != null)
-                {
-                    foreach (TaskItem t in tasks)
-                    {
-                        string mark = t.status == "done" ? "x" : " ";
-                        tb.AppendLine(string.Format("- [{0}] **{1}** ({2} · {3} · tracked {4}m)",
-                            mark, t.title, t.priority, t.project, t.trackedSeconds / 60));
-                    }
-                }
-                File.WriteAllText(Path.Combine(outDir, "Tasks.md"), tb.ToString(), StorageService.Utf8NoBom);
 
                 res["ok"] = true;
                 res["dir"] = outDir;

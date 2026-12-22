@@ -142,9 +142,55 @@ namespace WorklogDesktop
                 DwmSetWindowAttribute(hwnd, 20, ref useDark, 4);  // DWMWA_USE_IMMERSIVE_DARK_MODE
                 DwmSetWindowAttribute(hwnd, 19, ref useDark, 4);  // pre-20H1 fallback
                 DwmSetWindowAttribute(hwnd, 35, ref colorRefBgr, 4); // DWMWA_CAPTION_COLOR (Win11+)
+                int cornerPref = 2; // DWMWCP_ROUND (Win11+)
+                DwmSetWindowAttribute(hwnd, 33, ref cornerPref, 4);
             }
             catch { }
         }
+
+        public static void ApplyGlassBackdrop(IntPtr hwnd, int backdropType)
+        {
+            try
+            {
+                // DWMWA_SYSTEMBACKDROP_TYPE = 38 (Win11 22H2+): 1=None, 2=Mica, 3=Acrylic, 4=Tabbed
+                DwmSetWindowAttribute(hwnd, 38, ref backdropType, 4);
+            }
+            catch { }
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        public struct MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct FILETIME
+        {
+            public uint dwLowDateTime;
+            public uint dwHighDateTime;
+            public ulong ToUInt64() { return ((ulong)dwHighDateTime << 32) | dwLowDateTime; }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetSystemTimes(out FILETIME idleTime, out FILETIME kernelTime, out FILETIME userTime);
+
+        [DllImport("iphlpapi.dll", SetLastError = true)]
+        public static extern uint GetExtendedTcpTable(
+            IntPtr pTcpTable, ref int pdwSize, bool bOrder, int ulAf, int tableClass, uint reserved);
 
         [DllImport("kernel32.dll")]
         public static extern ulong GetTickCount64();

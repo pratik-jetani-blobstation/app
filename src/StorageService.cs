@@ -64,15 +64,13 @@ namespace WorklogDesktop
                     if (parsed.preferredPort <= 0) parsed.preferredPort = 48210;
                     if (parsed.clipboardRetentionDays <= 0) parsed.clipboardRetentionDays = 14;
                     if (parsed.clipboardMaxItems <= 0) parsed.clipboardMaxItems = 500;
-                    if (parsed.eyeBreakMinutes <= 0) parsed.eyeBreakMinutes = 20;
-                    if (parsed.hydrationMinutes <= 0) parsed.hydrationMinutes = 45;
-                    if (parsed.dailyWaterTarget <= 0) parsed.dailyWaterTarget = 8;
+                    if (string.IsNullOrEmpty(parsed.glassMode)) parsed.glassMode = "full";
                     if (string.IsNullOrEmpty(parsed.ollamaModel)) parsed.ollamaModel = "llama3.2";
                     if (parsed.mutedRepos == null) parsed.mutedRepos = new List<string>();
                     // Note: booleans loaded from legacy config default false in C# serializer; preserve intentional v4 defaults only when migrating
                     if (!raw.Contains("enableClipboardVault")) parsed.enableClipboardVault = defaults.enableClipboardVault;
-                    if (!raw.Contains("enableEyeCareCue")) parsed.enableEyeCareCue = defaults.enableEyeCareCue;
-                    if (!raw.Contains("showSkillXp")) parsed.showSkillXp = defaults.showSkillXp;
+                    if (!raw.Contains("enableAmbientOrbs")) parsed.enableAmbientOrbs = defaults.enableAmbientOrbs;
+                    if (!raw.Contains("enablePortMonitor")) parsed.enablePortMonitor = defaults.enablePortMonitor;
                     if (parsed.projectRules == null) parsed.projectRules = defaults.projectRules;
                     else
                     {
@@ -139,36 +137,6 @@ namespace WorklogDesktop
             AtomicWriteText(_notesPath, _json.Serialize(notes ?? new List<NoteItem>()));
         }
 
-        public List<TaskItem> LoadTasks()
-        {
-            return LoadJsonSafe(Path.Combine(_dataDir, "tasks.json"), delegate { return new List<TaskItem>(); });
-        }
-
-        public void SaveTasks(List<TaskItem> tasks)
-        {
-            AtomicWriteText(Path.Combine(_dataDir, "tasks.json"), _json.Serialize(tasks ?? new List<TaskItem>()));
-        }
-
-        public HabitStoreData LoadHabits()
-        {
-            return LoadJsonSafe(Path.Combine(_dataDir, "habits.json"), delegate { return new HabitStoreData(); });
-        }
-
-        public void SaveHabits(HabitStoreData data)
-        {
-            AtomicWriteText(Path.Combine(_dataDir, "habits.json"), _json.Serialize(data ?? new HabitStoreData()));
-        }
-
-        public List<DailyIntentionItem> LoadIntentions()
-        {
-            return LoadJsonSafe(Path.Combine(_dataDir, "intentions.json"), delegate { return new List<DailyIntentionItem>(); });
-        }
-
-        public void SaveIntentions(List<DailyIntentionItem> list)
-        {
-            AtomicWriteText(Path.Combine(_dataDir, "intentions.json"), _json.Serialize(list ?? new List<DailyIntentionItem>()));
-        }
-
         public List<CalendarSourceConfig> LoadCalendarSources()
         {
             return LoadJsonSafe(Path.Combine(_dataDir, "calendar-sources.json"), delegate { return new List<CalendarSourceConfig>(); });
@@ -187,26 +155,6 @@ namespace WorklogDesktop
         public void SaveCalendarEvents(List<CalendarEventItem> list)
         {
             AtomicWriteText(Path.Combine(_dataDir, "calendar-events.json"), _json.Serialize(list ?? new List<CalendarEventItem>()));
-        }
-
-        public List<LearningQueueItem> LoadLearningQueue()
-        {
-            return LoadJsonSafe(Path.Combine(_dataDir, "learning-queue.json"), delegate { return new List<LearningQueueItem>(); });
-        }
-
-        public void SaveLearningQueue(List<LearningQueueItem> list)
-        {
-            AtomicWriteText(Path.Combine(_dataDir, "learning-queue.json"), _json.Serialize(list ?? new List<LearningQueueItem>()));
-        }
-
-        public List<RenewalReminderItem> LoadRenewals()
-        {
-            return LoadJsonSafe(Path.Combine(_dataDir, "renewals.json"), delegate { return new List<RenewalReminderItem>(); });
-        }
-
-        public void SaveRenewals(List<RenewalReminderItem> list)
-        {
-            AtomicWriteText(Path.Combine(_dataDir, "renewals.json"), _json.Serialize(list ?? new List<RenewalReminderItem>()));
         }
 
         public List<SnippetTemplate> LoadSnippets()
