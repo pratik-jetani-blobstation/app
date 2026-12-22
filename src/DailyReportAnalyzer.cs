@@ -1159,10 +1159,8 @@ namespace WorklogDesktop
         public static Dictionary<string, object> BuildBragDocument(
             List<DailySummary> allDays,
             AppConfig cfg,
-            List<TaskItem> tasks,
             List<NoteItem> notes,
             Dictionary<string, object> ghActivity,
-            List<SkillNode> skills,
             int rangeDays)
         {
             int daysWindow = Math.Max(7, Math.Min(365, rangeDays <= 0 ? 7 : rangeDays));
@@ -1199,20 +1197,6 @@ namespace WorklogDesktop
                             string nm = Convert.ToString(p["name"]);
                             projTotals[nm] = (projTotals.ContainsKey(nm) ? projTotals[nm] : 0) + Convert.ToInt32(p["seconds"]);
                         }
-                    }
-                }
-            }
-
-            var shippedTasks = new List<TaskItem>();
-            if (tasks != null)
-            {
-                foreach (TaskItem t in tasks)
-                {
-                    if (t.status == "done")
-                    {
-                        string compDate = !string.IsNullOrEmpty(t.completedAt) && t.completedAt.Length >= 10 ? t.completedAt.Substring(0, 10) : endStr;
-                        if (string.Compare(compDate, startStr, StringComparison.Ordinal) >= 0)
-                            shippedTasks.Add(t);
                     }
                 }
             }
@@ -1272,7 +1256,7 @@ namespace WorklogDesktop
             md.AppendLine("## Execution Metrics (" + daysWindow + "-Day Window)");
             md.AppendLine("- **Active Workdays:** " + activeDays + " days · **Total Tracked:** " + FmtDur(totalActSec));
             md.AppendLine("- **Office Deep Focus:** " + FmtDur(totalProdSec) + " · **Avg Focus Score:** " + (activeDays > 0 ? (int)Math.Round(scoreSum / (double)activeDays) : 0) + "%");
-            md.AppendLine("- **Shipped Code:** " + commitsInWindow.Count + " GitHub commits · " + mergedPrsInWindow.Count + " merged PRs · " + shippedTasks.Count + " completed tasks");
+            md.AppendLine("- **Shipped Code:** " + commitsInWindow.Count + " GitHub commits · " + mergedPrsInWindow.Count + " merged PRs");
 
             if (projRows.Count > 0)
             {
@@ -1293,32 +1277,12 @@ namespace WorklogDesktop
                 }
             }
 
-            if (shippedTasks.Count > 0)
-            {
-                md.AppendLine();
-                md.AppendLine("## Key Tasks Completed");
-                for (int i = 0; i < Math.Min(15, shippedTasks.Count); i++)
-                {
-                    TaskItem t = shippedTasks[i];
-                    string extra = t.trackedSeconds >= 60 ? " · " + FmtDur(t.trackedSeconds) : "";
-                    md.AppendLine("- [" + t.priority + (string.IsNullOrEmpty(t.project) ? "" : " · " + t.project) + "] " + t.title + extra);
-                }
-            }
-
             if (learningNotes.Count > 0)
             {
                 md.AppendLine();
                 md.AppendLine("## Engineering Learnings & Decisions (#til / #decision)");
                 for (int i = 0; i < Math.Min(8, learningNotes.Count); i++)
                     md.AppendLine("- " + learningNotes[i]);
-            }
-
-            if (skills != null && skills.Count > 0)
-            {
-                md.AppendLine();
-                md.AppendLine("## Skill Progression Snapshot");
-                foreach (SkillNode sk in skills)
-                    md.AppendLine("- **" + sk.name + "** — Lv." + sk.level + " (" + sk.summary + ")");
             }
 
             return new Dictionary<string, object>
@@ -1333,12 +1297,320 @@ namespace WorklogDesktop
                 { "avgFocusScore", activeDays > 0 ? (int)Math.Round(scoreSum / (double)activeDays) : 0 },
                 { "commitsCount", commitsInWindow.Count },
                 { "mergedPrsCount", mergedPrsInWindow.Count },
-                { "completedTasksCount", shippedTasks.Count },
                 { "projects", projRows },
                 { "mergedPrs", mergedPrsInWindow },
-                { "completedTasks", shippedTasks },
                 { "learningNotes", learningNotes },
                 { "markdown", md.ToString().TrimEnd() }
+            };
+        }
+
+        public static Dictionary<string, object> BuildRecoverySnapshot(
+            List<DailySummary> days, DailySummary today, AppConfig cfg, int distractionStreakSec)
+        {
+            int distractionUsedSec = 0;
+            if (today != null && today.apps != null)
+            {
+                foreach (AppStats a in today.apps.Values)
+                {
+                    string cat = ResolveEffectiveCategory(cfg, a.appName, "");
+                    if (string.Equals(cat, "Entertainment", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cat, "Entertainment / Social", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cat, "Distraction", StringComparison.OrdinalIgnoreCase))
+                        distractionUsedSec += a.activeSeconds;
+                }
+            }
+            int budgetSec = Math.Max(5, cfg != null && cfg.dailyDistractionLimitMinutes > 0 ? cfg.dailyDistractionLimitMinutes : 35) * 60;
+            int score = 100;
+            var reasons = new List<string>();
+            if (days != null && days.Count > 0)
+            {
+                int lateNights = 0, weekendHeavy = 0, missingLunch = 0;
+                DateTime minDate = DateTime.Today.AddDays(-6);
+                foreach (DailySummary d in days)
+                {
+                    DateTime dt;
+                    if (!DateTime.TryParseExact(d.date ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt)) continue;
+                    if (dt.Date < minDate) continue;
+                    int lateSec = 0, midIdle = 0;
+                    if (d.hourly != null)
+                    {
+                        foreach (HourBucket hb in d.hourly)
+                        {
+                            if (hb.hour >= 22) lateSec += hb.activeSeconds;
+                            if (hb.hour >= 12 && hb.hour <= 14) midIdle += hb.idleSeconds;
+                        }
+                    }
+                    if (lateSec >= 1800) lateNights++;
+                    if ((dt.DayOfWeek == DayOfWeek.Saturday || dt.DayOfWeek == DayOfWeek.Sunday) && d.activeSeconds > 4 * 3600) weekendHeavy++;
+                    if (d.activeSeconds > 6 * 3600 && midIdle < 900) missingLunch++;
+                }
+                if (lateNights >= 2) { score -= lateNights * 10; reasons.Add(lateNights + " late nights (>22:00)"); }
+                if (weekendHeavy > 0) { score -= weekendHeavy * 12; reasons.Add(weekendHeavy + " heavy weekend day(s)"); }
+                if (missingLunch >= 2) { score -= missingLunch * 6; reasons.Add(missingLunch + " days without midday break"); }
+            }
+            score = Math.Max(15, Math.Min(100, score));
+            string status = score >= 80 ? "Balanced" : (score >= 55 ? "Watch Strain" : "Overworked");
+            string reason = reasons.Count == 0 ? "Sustainable work & rest cadence across last 7 days" : string.Join(" · ", reasons);
+
+            return new Dictionary<string, object>
+            {
+                { "recoveryScore", score },
+                { "recoveryStatus", status },
+                { "recoveryReason", reason },
+                { "distractionUsedSecondsToday", distractionUsedSec },
+                { "distractionBudgetSeconds", budgetSec },
+                { "continuousDistractionSeconds", distractionStreakSec },
+                { "distractionWarning80", distractionUsedSec >= (int)(budgetSec * 0.8) },
+                { "distractionOverBudget", distractionUsedSec >= budgetSec }
+            };
+        }
+
+        public static Dictionary<string, object> BuildActivityAnalytics(List<DailySummary> allDays, AppConfig cfg, string todayStr)
+        {
+            DateTime endDt;
+            if (!DateTime.TryParseExact(todayStr ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out endDt))
+                endDt = DateTime.Today;
+
+            var byDate = new Dictionary<string, DailySummary>(StringComparer.Ordinal);
+            if (allDays != null)
+            {
+                foreach (DailySummary d in allDays)
+                    if (d != null && !string.IsNullOrEmpty(d.date)) byDate[d.date] = d;
+            }
+
+            // 1. 30-day trend series
+            var trend30 = new List<Dictionary<string, object>>();
+            int weekAct = 0, prevWeekAct = 0, weekSwitches = 0, prevWeekSwitches = 0;
+            int weekScoreSum = 0, weekScoreDays = 0, prevScoreSum = 0, prevScoreDays = 0;
+            int deepestBlockSec = 0;
+
+            // 2. Category aggregation & per-category top apps (30d & 7d)
+            var catSec30 = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var catApps30 = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+            var appAgg30 = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+            var appCatMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            // 3. 7x15 Golden-Hours Matrix (Mon=0..Sun=6 x Hours 8..22)
+            int[,] heatSec = new int[7, 15];
+            int[,] heatDeep = new int[7, 15];
+            int[] hourTotal = new int[24];
+
+            for (int offset = 29; offset >= 0; offset--)
+            {
+                DateTime dt = endDt.AddDays(-offset);
+                string key = dt.ToString("yyyy-MM-dd");
+                DailySummary d;
+                byDate.TryGetValue(key, out d);
+
+                int act = 0, deep = 0, waste = 0, score = 0, sw = 0;
+                string topApp = "";
+                if (d != null)
+                {
+                    var rep = Analyze(d, cfg, null);
+                    act = d.activeSeconds;
+                    deep = rep.ContainsKey("officeProductiveSec") ? Convert.ToInt32(rep["officeProductiveSec"]) : 0;
+                    waste = rep.ContainsKey("officeTotalWastedSec") ? Convert.ToInt32(rep["officeTotalWastedSec"]) : 0;
+                    score = rep.ContainsKey("focusScore") ? Convert.ToInt32(rep["focusScore"]) : 0;
+                    sw = d.totalAppSwitches;
+                    topApp = StorageService.GetTopAppName(d);
+                    if (rep.ContainsKey("longestDeepBlockSec"))
+                    {
+                        int lb = Convert.ToInt32(rep["longestDeepBlockSec"]);
+                        if (lb > deepestBlockSec) deepestBlockSec = lb;
+                    }
+
+                    // Aggregate categories & apps
+                    if (d.apps != null)
+                    {
+                        foreach (AppStats a in d.apps.Values)
+                        {
+                            if (cfg != null && cfg.ignoredApps != null && cfg.ignoredApps.Contains(a.processName)) continue;
+                            string nm = string.IsNullOrEmpty(a.appName) ? a.processName : a.appName;
+                            if (string.IsNullOrEmpty(nm) || a.activeSeconds <= 0) continue;
+                            string cat = ResolveEffectiveCategory(cfg, nm, "");
+                            catSec30[cat] = (catSec30.ContainsKey(cat) ? catSec30[cat] : 0) + a.activeSeconds;
+                            if (!catApps30.ContainsKey(cat)) catApps30[cat] = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                            catApps30[cat][nm] = (catApps30[cat].ContainsKey(nm) ? catApps30[cat][nm] : 0) + a.activeSeconds;
+
+                            appCatMap[nm] = cat;
+                            if (!appAgg30.ContainsKey(nm))
+                                appAgg30[nm] = new Dictionary<string, int> { { "sec", 0 }, { "focus", 0 }, { "keys", 0 }, { "clicks", 0 } };
+                            appAgg30[nm]["sec"] += a.activeSeconds;
+                            appAgg30[nm]["focus"] += a.focusCount;
+                            appAgg30[nm]["keys"] += a.keystrokes;
+                            appAgg30[nm]["clicks"] += a.leftClicks + a.rightClicks + a.middleClicks;
+                        }
+                    }
+
+                    // Populate Mon-Sun x 08..22 heatmap (hourly first, fallback to timeline if hourly empty)
+                    int dowIdx = ((int)dt.DayOfWeek + 6) % 7; // Mon=0..Sun=6
+                    bool hourlyHasData = false;
+                    if (d.hourly != null)
+                    {
+                        foreach (HourBucket hb in d.hourly)
+                        {
+                            if (hb.hour >= 0 && hb.hour < 24 && hb.activeSeconds > 0)
+                            {
+                                hourlyHasData = true;
+                                hourTotal[hb.hour] += hb.activeSeconds;
+                                if (hb.hour >= 8 && hb.hour <= 22)
+                                    heatSec[dowIdx, hb.hour - 8] += hb.activeSeconds;
+                            }
+                        }
+                    }
+                    if (!hourlyHasData && d.timeline != null)
+                    {
+                        foreach (TimelineEntry te in d.timeline)
+                        {
+                            if (te.type == "idle" || te.type == "event" || te.seconds <= 0) continue;
+                            DateTime ts;
+                            if (!DateTime.TryParse(te.start, out ts)) continue;
+                            int hh = ts.Hour;
+                            if (hh >= 0 && hh < 24) hourTotal[hh] += te.seconds;
+                            if (hh >= 8 && hh <= 22)
+                            {
+                                heatSec[dowIdx, hh - 8] += te.seconds;
+                                if (IsCoreProductiveCategory(ResolveEffectiveCategory(cfg, te.app, te.title)))
+                                    heatDeep[dowIdx, hh - 8] += te.seconds;
+                            }
+                        }
+                    }
+                    else if (d.timeline != null)
+                    {
+                        foreach (TimelineEntry te in d.timeline)
+                        {
+                            if (te.type == "idle" || te.type == "event" || te.seconds <= 0) continue;
+                            DateTime ts;
+                            if (!DateTime.TryParse(te.start, out ts)) continue;
+                            if (ts.Hour >= 8 && ts.Hour <= 22 && IsCoreProductiveCategory(ResolveEffectiveCategory(cfg, te.app, te.title)))
+                                heatDeep[dowIdx, ts.Hour - 8] += te.seconds;
+                        }
+                    }
+                }
+
+                if (offset <= 6)
+                {
+                    weekAct += act; weekSwitches += sw;
+                    if (act >= 60) { weekScoreSum += score; weekScoreDays++; }
+                }
+                else if (offset <= 13)
+                {
+                    prevWeekAct += act; prevWeekSwitches += sw;
+                    if (act >= 60) { prevScoreSum += score; prevScoreDays++; }
+                }
+
+                trend30.Add(new Dictionary<string, object>
+                {
+                    { "date", key },
+                    { "label", dt.ToString("MMM dd", CultureInfo.InvariantCulture) },
+                    { "shortDay", dt.ToString("dd", CultureInfo.InvariantCulture) },
+                    { "activeSec", act },
+                    { "deepSec", deep },
+                    { "wasteSec", waste },
+                    { "focusScore", score },
+                    { "switches", sw },
+                    { "topApp", topApp }
+                });
+            }
+
+            // Categories array with nested top 4 apps
+            var catList = new List<Dictionary<string, object>>();
+            int totalCatSec = 0;
+            foreach (var kv in catSec30) totalCatSec += kv.Value;
+            foreach (var kv in catSec30)
+            {
+                var topSub = new List<Dictionary<string, object>>();
+                if (catApps30.ContainsKey(kv.Key))
+                {
+                    foreach (var ak in catApps30[kv.Key])
+                        topSub.Add(new Dictionary<string, object> { { "name", ak.Key }, { "seconds", ak.Value } });
+                    topSub.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+                    if (topSub.Count > 5) topSub = topSub.GetRange(0, 5);
+                }
+                catList.Add(new Dictionary<string, object>
+                {
+                    { "name", kv.Key },
+                    { "seconds", kv.Value },
+                    { "pct", totalCatSec > 0 ? Math.Round(100.0 * kv.Value / totalCatSec, 1) : 0 },
+                    { "topApps", topSub }
+                });
+            }
+            catList.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+
+            // App Flow vs Context-Switch list
+            var appFlow = new List<Dictionary<string, object>>();
+            foreach (var kv in appAgg30)
+            {
+                int sec = kv.Value["sec"];
+                int foc = kv.Value["focus"];
+                double hrs = Math.Max(0.1, sec / 3600.0);
+                double swPerHr = Math.Round(foc / hrs, 1);
+                string cat = appCatMap.ContainsKey(kv.Key) ? appCatMap[kv.Key] : "Other";
+                appFlow.Add(new Dictionary<string, object>
+                {
+                    { "appName", kv.Key },
+                    { "category", cat },
+                    { "isDeep", IsCoreProductiveCategory(cat) },
+                    { "seconds", sec },
+                    { "focusCount", foc },
+                    { "switchesPerHour", swPerHr },
+                    { "keys", kv.Value["keys"] },
+                    { "clicks", kv.Value["clicks"] }
+                });
+            }
+            appFlow.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b) { return ((int)b["seconds"]).CompareTo((int)a["seconds"]); });
+            if (appFlow.Count > 12) appFlow = appFlow.GetRange(0, 12);
+
+            // Flatten 7x15 heatmap rows
+            string[] dowNames = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+            var heatRows = new List<Dictionary<string, object>>();
+            int maxHeat = 1;
+            for (int r = 0; r < 7; r++)
+                for (int c = 0; c < 15; c++)
+                    if (heatSec[r, c] > maxHeat) maxHeat = heatSec[r, c];
+
+            for (int r = 0; r < 7; r++)
+            {
+                var cells = new List<Dictionary<string, object>>();
+                for (int c = 0; c < 15; c++)
+                {
+                    cells.Add(new Dictionary<string, object>
+                    {
+                        { "hour", c + 8 },
+                        { "sec", heatSec[r, c] },
+                        { "deepSec", heatDeep[r, c] },
+                        { "ratio", Math.Round((double)heatSec[r, c] / maxHeat, 2) }
+                    });
+                }
+                heatRows.Add(new Dictionary<string, object> { { "day", dowNames[r] }, { "cells", cells } });
+            }
+
+            int bestH = 10, bestSec = -1;
+            for (int h = 0; h < 24; h++)
+                if (hourTotal[h] > bestSec) { bestSec = hourTotal[h]; bestH = h; }
+
+            var hourBars = new List<Dictionary<string, object>>();
+            for (int h = 8; h <= 22; h++)
+                hourBars.Add(new Dictionary<string, object> { { "hour", h }, { "label", h.ToString("00") }, { "activeSeconds", hourTotal[h] } });
+
+            int wkAvgScore = weekScoreDays > 0 ? (int)Math.Round(weekScoreSum / (double)weekScoreDays) : 0;
+            int prevAvgScore = prevScoreDays > 0 ? (int)Math.Round(prevScoreSum / (double)prevScoreDays) : 0;
+
+            return new Dictionary<string, object>
+            {
+                { "trend30", trend30 },
+                { "categories", catList },
+                { "appFlow", appFlow },
+                { "heatmap", heatRows },
+                { "hourlyTotals", hourBars },
+                { "weekActiveSec", weekAct },
+                { "prevWeekActiveSec", prevWeekAct },
+                { "weekFocusAvg", wkAvgScore },
+                { "prevWeekFocusAvg", prevAvgScore },
+                { "weekSwitches", weekSwitches },
+                { "prevWeekSwitches", prevWeekSwitches },
+                { "deepestBlockSec", deepestBlockSec },
+                { "peakHourLabel", bestSec > 0 ? bestH.ToString("00") + ":00 – " + ((bestH + 1) % 24).ToString("00") + ":00" : "--:--" }
             };
         }
     }

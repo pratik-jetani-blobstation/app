@@ -46,8 +46,9 @@ namespace WorklogDesktop
 
             HandleCreated += delegate
             {
-                // #0b0b10 in COLORREF BGR = 0x00100B0B
-                NativeWin32.ApplyDarkTitleBar(Handle, 0x00100B0B);
+                // #090910 in COLORREF BGR = 0x00100909 + Win11 rounded corners & subtle Mica chrome
+                NativeWin32.ApplyDarkTitleBar(Handle, 0x00100909);
+                NativeWin32.ApplyGlassBackdrop(Handle, 2); // DWMSBT_MAINWINDOW (Mica, graceful no-op on Win10)
                 NativeWin32.StopTaskbarFlash(Handle);
             };
 

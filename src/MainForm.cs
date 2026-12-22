@@ -36,14 +36,13 @@ namespace WorklogDesktop
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open Upskill", null, delegate { OpenDashboardWindow(""); });
-            trayMenu.Items.Add("Tasks & Growth", null, delegate { OpenDashboardWindow("tasks"); });
+            trayMenu.Items.Add("Activity Studio", null, delegate { OpenDashboardWindow("analytics"); });
             trayMenu.Items.Add("GitHub Studio", null, delegate { OpenDashboardWindow("github"); });
             trayMenu.Items.Add("Vault & Dev Toolbox", null, delegate { OpenDashboardWindow("vault"); });
             trayMenu.Items.Add("Timeline & Daily Audit", null, delegate { OpenDashboardWindow("report"); });
             trayMenu.Items.Add("Insights & Brag Doc", null, delegate { OpenDashboardWindow("insights"); });
             trayMenu.Items.Add("Notebook", null, delegate { OpenDashboardWindow("notebook"); });
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("Log +250ml Water", null, delegate { _engine.Wellness.LogWaterGlass(_engine.TasksHabits); });
             trayMenu.Items.Add("Check for Updates", null, delegate { OnCheckUpdates(); });
             trayMenu.Items.Add("Export CSV", null, delegate { OnExportCsv(); });
             trayMenu.Items.Add(new ToolStripSeparator());
@@ -115,7 +114,7 @@ namespace WorklogDesktop
             }
             else if (m.Msg == NativeWin32.WM_HOTKEY && m.WParam.ToInt32() == 9001)
             {
-                OpenDashboardWindow("tasks");
+                OpenDashboardWindow("vault");
             }
             base.WndProc(ref m);
         }
